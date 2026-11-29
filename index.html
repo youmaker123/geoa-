@@ -1,0 +1,1754 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>여행지리 Live — 실시간 수업 퀴즈 & 오답 피드백</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRCode.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Pretendard & Noto Sans KR Font -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <style>
+    body {
+      font-family: 'Pretendard', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-slide-down { animation: slideDown 0.25s ease-out forwards; }
+    .choice-btn { transition: all 0.15s ease; }
+    .choice-btn:active { transform: scale(0.99); }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 전역 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ========================================================= -->
+  <!-- 1. 랜딩 화면 (교사 / 학생 입장 선택)                       -->
+  <!-- ========================================================= -->
+  <main id="view-landing" class="flex-1 flex items-center justify-center p-4 sm:p-6">
+    <div class="w-full max-w-4xl">
+      <!-- 상단 타이틀 -->
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold mb-3">
+          <span>2022 개정 교육과정</span>
+          <span class="text-indigo-300">|</span>
+          <span>고등학교 여행지리 · 20문항</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-2">
+          여행지리 <span class="text-indigo-600">Live</span> 수업 퀴즈
+        </h1>
+        <p class="text-slate-600 text-sm sm:text-base">
+          QR코드로 즉시 접속하여 문제를 풀고, 실시간 오답률 분석과 즉각적인 피드백을 진행하세요.
+        </p>
+      </div>
+
+      <!-- 역할 선택 카드 2열 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- 학생 입장 카드 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-11 h-11 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-lg">학</div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">학생으로 입장하기</h2>
+                <p class="text-xs text-slate-500">선생님이 안내한 방 코드 또는 QR로 접속</p>
+              </div>
+            </div>
+            <div class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">방 코드 (6자리)</label>
+                <input id="student-room-input" type="text" maxlength="12" placeholder="예: GEO202"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">학번</label>
+                  <input id="student-id-input" type="text" placeholder="예: 20315"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-700 mb-1">이름</label>
+                  <input id="student-name-input" type="text" placeholder="예: 김지리"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <button onclick="enterStudentMode()"
+            class="mt-6 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+            퀴즈 입장하기 →
+          </button>
+        </div>
+
+        <!-- 교사 대시보드 카드 -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 sm:p-7 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-3 mb-4">
+              <div class="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-lg">교</div>
+              <div>
+                <h2 class="text-lg font-bold text-slate-900">교사 대시보드 열기</h2>
+                <p class="text-xs text-slate-500">실시간 오답률 분석 · QR 공유 · 즉시 피드백</p>
+              </div>
+            </div>
+            <div class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">수업 방 코드 (비워두면 자동 생성)</label>
+                <div class="flex gap-2">
+                  <input id="teacher-room-input" type="text" maxlength="12" placeholder="예: GEO202"
+                    class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <button type="button" onclick="generateRandomRoomCode()"
+                    class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition whitespace-nowrap">
+                    랜덤 생성
+                  </button>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="font-bold text-slate-800">실시간 동기화 상태</span>
+                  <span id="landing-sync-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">확인 중...</span>
+                </div>
+                <p>Firebase 설정 전에도 <strong>가상 학생 15명 시뮬레이션</strong>으로 모든 기능을 바로 체험할 수 있습니다.</p>
+              </div>
+            </div>
+          </div>
+          <div class="mt-6 flex gap-2">
+            <button onclick="enterTeacherMode()"
+              class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition">
+              대시보드 시작하기 →
+            </button>
+            <button onclick="openFirebaseModal()" title="Firebase 설정"
+              class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+              ⚙
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 하단 안내 -->
+      <p class="text-center text-xs text-slate-400 mt-6">
+        GitHub Pages 배포 시 <code class="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">index.html</code>로 업로드하고, <code class="px-1.5 py-0.5 rounded bg-slate-200/70 text-slate-600">images/q2.png</code> 등의 이미지를 넣으면 자동 적용됩니다.
+      </p>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- 2. 교사 실시간 대시보드 (Teacher Mode)                     -->
+  <!-- ========================================================= -->
+  <div id="view-teacher" class="hidden flex-1 flex flex-col">
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+      <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button onclick="exitToLanding()" class="p-2 rounded-lg hover:bg-slate-100 text-slate-500 text-sm font-bold" title="처음으로">←</button>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold text-slate-900">여행지리 Live 교사 대시보드</h1>
+              <span id="teacher-sync-pill" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700">실시간 연동</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-500 mt-0.5">
+              <span>방 코드:</span>
+              <span id="teacher-room-display" class="font-mono font-extrabold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">------</span>
+              <button onclick="copyJoinLink()" class="text-indigo-600 hover:underline font-semibold">접속 링크 복사</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openQrModal()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition">
+            QR코드 크게 보기
+          </button>
+          <button onclick="simulateStudents()"
+            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-sm transition">
+            가상 학생 15명 시뮬레이션
+          </button>
+          <button onclick="openFirebaseModal()"
+            class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+            Firebase 설정
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="max-w-7xl w-full mx-auto px-4 py-6 flex-1 space-y-6">
+      <!-- 상단 요약 KPI 카드 4개 -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 mb-1">참여 학생 수</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-total-students" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0</span>
+            <span class="text-xs text-slate-500">명</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 mb-1">제출 완료 인원</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-submitted-students" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">0</span>
+            <span class="text-xs text-slate-500">명</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 mb-1">전체 평균 점수</div>
+          <div class="flex items-baseline gap-1.5">
+            <span id="kpi-avg-score" class="text-2xl sm:text-3xl font-extrabold text-indigo-600">0.0</span>
+            <span class="text-xs text-slate-500">점 / 100</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="text-xs font-semibold text-slate-500 mb-1">최고 오답률 문항</div>
+          <div id="kpi-worst-q" class="text-lg sm:text-xl font-extrabold text-rose-600 truncate">데이터 대기 중</div>
+        </div>
+      </section>
+
+      <!-- 대시보드 탭 메뉴 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+        <div class="flex gap-2">
+          <button onclick="switchTeacherTab('analysis')" id="tab-btn-analysis"
+            class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white transition">
+            문항별 오답률 분석
+          </button>
+          <button onclick="switchTeacherTab('students')" id="tab-btn-students"
+            class="px-4 py-2 rounded-xl text-sm font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+            학생별 현황
+          </button>
+          <button onclick="switchTeacherTab('spec')" id="tab-btn-spec"
+            class="px-4 py-2 rounded-xl text-sm font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition">
+            문항정보표 (20문항)
+          </button>
+        </div>
+
+        <!-- 정렬 토글 (분석 탭 전용) -->
+        <div id="analysis-sort-controls" class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+          <button onclick="setAnalysisSort('id')" id="sort-btn-id"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition">
+            번호순 보기
+          </button>
+          <button onclick="setAnalysisSort('error')" id="sort-btn-error"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            오답률 높은 순 정렬
+          </button>
+        </div>
+      </div>
+
+      <!-- 탭 1: 문항별 오답률 분석 보드 -->
+      <section id="teacher-tab-analysis" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4"></section>
+
+      <!-- 탭 2: 학생별 현황 -->
+      <section id="teacher-tab-students" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-slate-900">참여 학생 실시간 현황</h3>
+          <button onclick="downloadCsv()"
+            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+            결과 CSV 다운로드
+          </button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">
+                <th class="py-3 px-4 font-bold">학번</th>
+                <th class="py-3 px-4 font-bold">이름</th>
+                <th class="py-3 px-4 font-bold">상태</th>
+                <th class="py-3 px-4 font-bold">진행률</th>
+                <th class="py-3 px-4 font-bold">점수</th>
+                <th class="py-3 px-4 font-bold">틀린 문항</th>
+              </tr>
+            </thead>
+            <tbody id="student-status-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 탭 3: 문항정보표 -->
+      <section id="teacher-tab-spec" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">2022 개정 교육과정 여행지리 문항정보표</h3>
+            <p class="text-xs text-slate-500">총 20문항 · 배점 각 5점(100점 만점) · 난도 상 6 / 중 10 / 하 4 (7·11번 배합형 포함)</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-center border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-100 border-b border-slate-200 text-slate-700">
+                <th class="py-2.5 px-3 font-bold">문항</th>
+                <th class="py-2.5 px-3 font-bold text-left">내용영역</th>
+                <th class="py-2.5 px-3 font-bold">성취기준</th>
+                <th class="py-2.5 px-3 font-bold">난도</th>
+                <th class="py-2.5 px-3 font-bold">배점</th>
+                <th class="py-2.5 px-3 font-bold">정답</th>
+                <th class="py-2.5 px-3 font-bold text-left">문항 유형 및 자료</th>
+              </tr>
+            </thead>
+            <tbody id="spec-table-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 3. 학생 모바일 최적화 풀이 화면 (Student Mode)             -->
+  <!-- ========================================================= -->
+  <div id="view-student" class="hidden flex-1 flex flex-col">
+    <!-- 상단 고정 바 -->
+    <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+      <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <button onclick="exitToLanding()" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 font-bold">←</button>
+          <div class="truncate">
+            <div class="text-sm font-extrabold text-slate-900 truncate" id="student-header-info">학생 정보</div>
+            <div class="text-[11px] text-slate-500">방 코드: <span id="student-room-badge" class="font-mono font-bold text-indigo-600"></span></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="student-progress-text" class="text-xs font-bold text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">0 / 20</span>
+          <button id="student-submit-top-btn" onclick="openSubmitConfirmModal()"
+            class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            최종 제출
+          </button>
+        </div>
+      </div>
+
+      <!-- 실시간 교사 피드백 알림 배너 -->
+      <div id="student-feedback-banner" class="hidden bg-indigo-600 text-white px-4 py-2.5 animate-slide-down">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+          <div class="text-xs sm:text-sm font-semibold truncate" id="student-feedback-banner-text">
+            선생님이 피드백을 보냈습니다!
+          </div>
+          <button onclick="openStudentFeedbackModal()"
+            class="px-3 py-1 rounded-lg bg-white text-indigo-700 text-xs font-extrabold shrink-0 hover:bg-indigo-50 transition">
+            해설 보기
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 풀이 진행 컨테이너 -->
+    <div id="student-quiz-container" class="max-w-2xl w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-4">
+      <!-- 문항 번호 네비게이터 (1~20) -->
+      <div class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm">
+        <div id="student-q-nav" class="grid grid-cols-10 gap-1.5"></div>
+      </div>
+
+      <!-- 현재 문항 카드 -->
+      <div id="student-q-card" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm flex-1 flex flex-col">
+        <!-- JS 동적 렌더링 -->
+      </div>
+
+      <!-- 이전 / 다음 버튼 -->
+      <div class="flex items-center justify-between gap-3 pb-4">
+        <button onclick="moveStudentQuestion(-1)" id="btn-prev-q"
+          class="flex-1 py-3 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-sm transition">
+          ← 이전 문항
+        </button>
+        <button onclick="moveStudentQuestion(1)" id="btn-next-q"
+          class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-sm transition">
+          다음 문항 →
+        </button>
+      </div>
+    </div>
+
+    <!-- 제출 완료 결과 컨테이너 -->
+    <div id="student-result-container" class="hidden max-w-2xl w-full mx-auto px-4 py-6 space-y-5">
+      <!-- 점수 요약 -->
+      <div class="bg-gradient-to-br from-indigo-600 to-slate-800 rounded-2xl p-6 text-white shadow-md text-center">
+        <div class="text-xs font-semibold text-indigo-200 mb-1">여행지리 20문항 평가 결과</div>
+        <div class="text-4xl sm:text-5xl font-extrabold mb-1"><span id="res-score">0</span><span class="text-xl font-medium text-indigo-200">점</span></div>
+        <div class="text-xs text-indigo-100" id="res-summary-text">정답 0개 / 오답 20개</div>
+      </div>
+
+      <!-- 4개 영역별 성취도 -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h3 class="text-sm font-bold text-slate-900 mb-3">4개 영역별 성취도</h3>
+        <div id="res-area-bars" class="space-y-3"></div>
+      </div>
+
+      <!-- 오답 문항 모아보기 및 해설 -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <h3 class="text-sm font-bold text-slate-900">문항별 채점 및 상세 해설</h3>
+          <div class="flex gap-1 bg-slate-100 p-1 rounded-lg">
+            <button onclick="renderStudentReview('wrong')" id="rev-btn-wrong" class="px-2.5 py-1 rounded text-xs font-bold bg-white text-rose-600 shadow-sm">오답만 보기</button>
+            <button onclick="renderStudentReview('all')" id="rev-btn-all" class="px-2.5 py-1 rounded text-xs font-bold text-slate-600">전체 보기</button>
+          </div>
+        </div>
+        <div id="res-review-list" class="space-y-4"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 4. 각종 모달 (QR / 교사 즉시 피드백 / 학생 피드백 / 설정)   -->
+  <!-- ========================================================= -->
+
+  <!-- 모달 1: QR코드 크게 보기 (칠판/프로젝터용) -->
+  <div id="modal-qr" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl relative">
+      <button onclick="closeModal('modal-qr')" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      <div class="text-center">
+        <div class="inline-block px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold mb-2">스마트폰 카메라로 스캔하세요</div>
+        <h3 class="text-2xl font-extrabold text-slate-900 mb-1">여행지리 실시간 퀴즈 입장</h3>
+        <p class="text-sm text-slate-500 mb-4">방 코드: <span id="qr-modal-room" class="font-mono text-lg font-extrabold text-indigo-600"></span></p>
+        <div class="flex justify-center mb-4">
+          <div id="qrcode-box" class="p-4 bg-white border-2 border-slate-200 rounded-2xl inline-block"></div>
+        </div>
+        <div class="text-xs text-slate-500 break-all bg-slate-50 p-2.5 rounded-xl border border-slate-200 mb-4" id="qr-url-preview"></div>
+      </div>
+      <!-- GitHub Pages URL 직접 입력 옵션 -->
+      <div class="border-t border-slate-200 pt-4">
+        <label class="block text-xs font-bold text-slate-700 mb-1">배포 URL 직접 지정 (GitHub Pages 등)</label>
+        <div class="flex gap-2">
+          <input id="custom-base-url" type="url" placeholder="https://아이디.github.io/저장소명/"
+            class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          <button onclick="regenerateQrWithCustomUrl()"
+            class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold whitespace-nowrap">
+            QR 재생성
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 2: 교사 즉시 피드백(발표·해설) 모달 -->
+  <div id="modal-teacher-feedback" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-2">
+          <span id="tf-q-badge" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-extrabold">1번</span>
+          <h3 id="tf-q-meta" class="text-sm sm:text-base font-bold text-slate-900">문항 분석 및 즉시 피드백</h3>
+        </div>
+        <button onclick="closeModal('modal-teacher-feedback')" class="w-8 h-8 rounded-full bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold">✕</button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+        <!-- (1) 문제 지문 및 시각 자료 -->
+        <div id="tf-q-content" class="bg-slate-50 rounded-2xl p-4 border border-slate-200"></div>
+
+        <!-- (2) 선지별 학생 선택 비율 -->
+        <div>
+          <h4 class="text-sm font-bold text-slate-900 mb-2.5">선지별 학생 선택 분포 (매력적 오답 확인)</h4>
+          <div id="tf-choice-bars" class="space-y-2"></div>
+        </div>
+
+        <!-- (3) 정답 및 핵심 해설 공개 토글 -->
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <button onclick="toggleTeacherExplanation()"
+            class="w-full px-4 py-3 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs sm:text-sm font-bold flex items-center justify-between transition">
+            <span>정답 및 핵심 해설 공개 / 숨기기</span>
+            <span id="tf-exp-arrow">▼</span>
+          </button>
+          <div id="tf-exp-box" class="hidden p-4 bg-white text-sm text-slate-700 leading-relaxed space-y-1.5 border-t border-indigo-100"></div>
+        </div>
+      </div>
+
+      <!-- (4) 모든 학생 화면으로 피드백 보내기 -->
+      <div class="p-4 sm:p-5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row gap-2.5">
+        <input id="tf-teacher-comment" type="text" placeholder="학생들에게 보낼 한 줄 피드백 코멘트 (선택 입력)"
+          class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-white" />
+        <button onclick="pushFeedbackToStudents()"
+          class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition whitespace-nowrap">
+          모든 학생 화면으로 피드백 보내기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 3: 학생 실시간 피드백 수신 팝업 -->
+  <div id="modal-student-feedback" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-indigo-600 text-white flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-semibold text-indigo-200">선생님의 실시간 집중 피드백</div>
+          <h3 id="sf-title" class="text-base font-extrabold">문항 해설</h3>
+        </div>
+        <button onclick="closeModal('modal-student-feedback')" class="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white font-bold">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div id="sf-comment-box" class="hidden p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-900 font-semibold"></div>
+        <div id="sf-body" class="space-y-3 text-sm text-slate-700 leading-relaxed"></div>
+      </div>
+      <div class="p-4 border-t border-slate-200 bg-slate-50 text-right">
+        <button onclick="closeModal('modal-student-feedback')" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 4: 최종 제출 확인 모달 (confirm() 대체) -->
+  <div id="modal-submit-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl text-center">
+      <h3 class="text-lg font-extrabold text-slate-900 mb-2">답안을 최종 제출할까요?</h3>
+      <p id="submit-confirm-desc" class="text-sm text-slate-600 mb-5"></p>
+      <div class="flex gap-2.5">
+        <button onclick="closeModal('modal-submit-confirm')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm">취소</button>
+        <button onclick="confirmStudentSubmit()" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm">제출하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 모달 5: Firebase 설정 입력 모달 (GitHub Pages 단독 실행용) -->
+  <div id="modal-firebase" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-extrabold text-slate-900">Firebase 실시간 연동 설정</h3>
+        <button onclick="closeModal('modal-firebase')" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600 mb-3 leading-relaxed">
+        GitHub Pages에서 여러 학생과 실시간 연동하려면 Firebase 프로젝트의 웹 앱 설정(JSON)을 아래에 붙여넣으세요. 설정하지 않아도 <strong>로컬/시뮬레이션 모드</strong>로 즉시 테스트할 수 있습니다.
+      </p>
+      <textarea id="firebase-config-textarea" rows="7"
+        placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}'
+        class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500 mb-4"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-firebase')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">닫기</button>
+        <button onclick="applyManualFirebaseConfig()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">연결 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- 5. 애플리케이션 로직 (Firebase v11 + 20문항 데이터)        -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // [1] 20문항 전체 데이터 (2022 개정 여행지리 · 생략 없음 · SVG 폴백 완비)
+    // =========================================================================
+    const SVG_MAP = {
+      q2: `<svg viewBox="0 0 420 140" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="140" fill="#f8fafc"/><rect x="12" y="24" width="190" height="104" rx="6" fill="#fff" stroke="#334155"/><text x="107" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">(A) 고속철도</text><line x1="25" y1="106" x2="188" y2="106" stroke="#64748b" stroke-width="2"/><path d="M40 96 L155 96 Q175 96 180 82 L162 72 L40 72 Z" fill="#e2e8f0" stroke="#1e293b" stroke-width="1.5"/><rect x="52" y="78" width="22" height="9" rx="2" fill="#334155"/><rect x="82" y="78" width="22" height="9" rx="2" fill="#334155"/><rect x="112" y="78" width="22" height="9" rx="2" fill="#334155"/><text x="107" y="122" text-anchor="middle" font-size="9" fill="#475569">시속 300km · 시·공간 압축</text><rect x="218" y="24" width="190" height="104" rx="6" fill="#fff" stroke="#334155"/><text x="313" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">(B) 도보 순례길</text><path d="M232 118 Q285 92 313 95 T394 74" fill="none" stroke="#94a3b8" stroke-width="14" stroke-linecap="round"/><circle cx="310" cy="64" r="6" fill="#334155"/><line x1="310" y1="70" x2="310" y2="88" stroke="#334155" stroke-width="2.5"/><line x1="310" y1="88" x2="303" y2="102" stroke="#334155" stroke-width="2"/><line x1="310" y1="88" x2="317" y2="102" stroke="#334155" stroke-width="2"/><text x="313" y="122" text-anchor="middle" font-size="9" fill="#475569">시속 4km · 오감 장소 체험</text></svg>`,
+
+      q3: `<svg viewBox="0 0 420 200" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="200" fill="#f8fafc"/><path d="M0 140 Q140 125 270 145 T420 120 L420 200 L0 200 Z" fill="#e0f2fe"/><text x="355" y="182" font-size="11" font-weight="700" fill="#0369a1">바다</text><path d="M0 118 Q140 105 270 125 T420 100 L420 120 Q270 145 140 125 T0 140 Z" fill="#fecdd3" opacity="0.8"/><text x="15" y="133" font-size="9" font-weight="700" fill="#be123c">침수 위험 구역(해안 저지대)</text><path d="M15 128 Q145 115 275 134 T405 110" fill="none" stroke="#e11d48" stroke-width="2" stroke-dasharray="5,3"/><text x="275" y="148" font-size="8.5" font-weight="700" fill="#9f1239">해안 산책로(만조 시 통제)</text><path d="M75 78 Q120 35 200 45 T230 92 Q150 105 75 78 Z" fill="none" stroke="#334155" stroke-width="2.5"/><text x="128" y="88" font-size="9" font-weight="700" fill="#1e293b">내륙 순환도로</text><rect x="215" y="114" width="12" height="12" fill="#e11d48"/><text x="232" y="124" font-size="9.5" font-weight="700" fill="#881337">1번 숙소(저지대)</text><rect x="92" y="48" width="12" height="12" fill="#059669"/><text x="108" y="58" font-size="9.5" font-weight="700" fill="#065f46">2번 숙소(고지대)</text><polygon points="205,28 213,42 197,42" fill="#2563eb"/><text x="218" y="40" font-size="9.5" font-weight="700" fill="#1e40af">대피소(고지대 학교)</text><text x="20" y="30" font-size="9" fill="#64748b">산지(고지대)</text><text x="392" y="22" font-size="11" font-weight="700" fill="#1e293b">N↑</text></svg>`,
+
+      q5: `<svg viewBox="0 0 420 185" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="185" fill="#f8fafc"/><path d="M0 0 L420 0 L420 55 Q240 72 0 58 Z" fill="#dbeafe"/><text x="68" y="26" font-size="11" font-weight="700" fill="#1d4ed8">군산항</text><g stroke="#cbd5e1" stroke-width="1.2"><line x1="20" y1="85" x2="400" y2="85"/><line x1="20" y1="125" x2="400" y2="125"/><line x1="20" y1="160" x2="400" y2="160"/><line x1="85" y1="62" x2="85" y2="178"/><line x1="185" y1="62" x2="185" y2="178"/><line x1="295" y1="62" x2="295" y2="178"/></g><path d="M72 86 L152 86 L205 128 L295 138 L272 85 L325 56" fill="none" stroke="#4f46e5" stroke-width="2.5" stroke-dasharray="5,3"/><circle cx="72" cy="86" r="7" fill="#1e293b"/><text x="72" y="89" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">1</text><text x="20" y="73" font-size="8.5" font-weight="700" fill="#0f172a">구 조선은행(근대건축관)</text><circle cx="152" cy="86" r="7" fill="#1e293b"/><text x="152" y="89" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">2</text><text x="128" y="73" font-size="8.5" font-weight="700" fill="#0f172a">구 일본제18은행</text><rect x="180" y="106" width="54" height="20" rx="4" fill="#fef3c7" stroke="#d97706"/><text x="207" y="119" text-anchor="middle" font-size="8.5" font-weight="700" fill="#92400e">주택골목</text><circle cx="295" cy="138" r="7" fill="#1e293b"/><text x="295" y="141" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">3</text><text x="307" y="141" font-size="9" font-weight="700" fill="#0f172a">이성당</text><circle cx="325" cy="56" r="7" fill="#1e293b"/><text x="325" y="59" text-anchor="middle" font-size="9" fill="#fff" font-weight="700">4</text><text x="268" y="42" font-size="8.5" font-weight="700" fill="#0f172a">인문학창고 정담(옛 세관)</text><text x="20" y="175" font-size="8.5" fill="#475569">--- 도보 동선 (①→②→주택골목→③→④)</text></svg>`,
+
+      q6: `<svg viewBox="0 0 430 195" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="430" height="195" fill="#fff"/><g stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2"><line x1="42" y1="24" x2="360" y2="24"/><line x1="42" y1="56" x2="360" y2="56"/><line x1="42" y1="88" x2="360" y2="88"/><line x1="42" y1="120" x2="360" y2="120"/></g><line x1="42" y1="24" x2="42" y2="152" stroke="#334155"/><line x1="360" y1="24" x2="360" y2="152" stroke="#334155"/><line x1="42" y1="152" x2="360" y2="152" stroke="#334155"/><g font-size="8.5" fill="#475569" text-anchor="end"><text x="38" y="27">400</text><text x="38" y="59">300</text><text x="38" y="91">200</text><text x="38" y="123">100</text><text x="38" y="155">0</text></g><text x="8" y="15" font-size="8" font-weight="700" fill="#334155">(만 명)</text><g font-size="8" fill="#475569" text-anchor="start"><text x="365" y="27">200/100%</text><text x="365" y="59">150/75%</text><text x="365" y="91">100/50%</text><text x="365" y="123">50/25%</text><text x="365" y="155">0/0%</text></g><g fill="#cbd5e1"><rect x="56" y="133" width="22" height="19"/><rect x="110" y="117" width="22" height="35"/><rect x="164" y="90" width="22" height="62"/><rect x="218" y="72" width="22" height="80"/><rect x="272" y="48" width="22" height="104"/><rect x="326" y="30" width="22" height="122"/></g><polyline fill="none" stroke="#4f46e5" stroke-width="2.2" points="67,88 121,76 175,59 229,48 283,34 337,25"/><polyline fill="none" stroke="#e11d48" stroke-width="2" stroke-dasharray="4,3" points="67,47 121,57 175,74 229,85 283,100 337,108"/><g font-size="8.5" fill="#334155" text-anchor="middle"><text x="67" y="166">2015</text><text x="121" y="166">2017</text><text x="175" y="166">2019</text><text x="229" y="166">2021</text><text x="283" y="166">2023</text><text x="337" y="166">2025</text></g><g font-size="8" fill="#334155"><rect x="24" y="178" width="10" height="8" fill="#cbd5e1"/><text x="37" y="185">연간 방문객 수</text><line x1="115" y1="182" x2="131" y2="182" stroke="#4f46e5" stroke-width="2.2"/><text x="135" y="185">상가 임대료 지수</text><line x1="230" y1="182" x2="246" y2="182" stroke="#e11d48" stroke-width="2" stroke-dasharray="4,2"/><text x="250" y="185">원주민 거주 비율(%)</text></g></svg>`,
+
+      q7: `<svg viewBox="0 0 420 135" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="135" fill="#f8fafc"/><g transform="translate(12,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(A)</text><path d="M36 86 L36 56 Q62 28 88 56 L88 86 Z" fill="#e2e8f0" stroke="#1e293b"/><rect x="20" y="28" width="8" height="58" fill="#cbd5e1" stroke="#1e293b"/><rect x="96" y="28" width="8" height="58" fill="#cbd5e1" stroke="#1e293b"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">돔과 미나레트(첨탑)</text></g><g transform="translate(148,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(B)</text><polygon points="22,52 62,32 102,52" fill="#cbd5e1" stroke="#1e293b"/><rect x="34" y="52" width="56" height="32" fill="#e2e8f0" stroke="#1e293b"/><rect x="86" y="42" width="12" height="42" fill="#94a3b8" stroke="#1e293b"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">법당과 석탑(가람)</text></g><g transform="translate(284,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(C)</text><polygon points="34,50 44,14 54,50" fill="#cbd5e1" stroke="#1e293b"/><polygon points="70,50 80,14 90,50" fill="#cbd5e1" stroke="#1e293b"/><rect x="34" y="50" width="56" height="36" fill="#e2e8f0" stroke="#1e293b"/><circle cx="62" cy="64" r="7" fill="#fff" stroke="#1e293b"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">수직 첨탑과 색유리창</text></g></svg>`,
+
+      q8: `<svg viewBox="0 0 420 120" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="120" fill="#f8fafc"/><polygon points="50,48 210,18 370,48" fill="#cbd5e1" stroke="#334155"/><rect x="70" y="48" width="280" height="48" fill="#fff" stroke="#334155"/><text x="210" y="70" text-anchor="middle" font-size="11" font-weight="700" fill="#1e293b">전통 마을 상업화 공연 및 사진 촬영 거리</text><text x="210" y="88" text-anchor="middle" font-size="9" fill="#64748b">기념품 상점 밀집 · 관광객 스마트폰 촬영 · 주민 생활 공간 인접</text></svg>`,
+
+      q11: `<svg viewBox="0 0 420 135" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="135" fill="#f8fafc"/><g transform="translate(12,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(A)</text><rect x="22" y="44" width="48" height="40" fill="#cbd5e1" stroke="#1e293b"/><line x1="78" y1="84" x2="90" y2="20" stroke="#1e293b" stroke-width="2"/><line x1="102" y1="84" x2="90" y2="20" stroke="#1e293b" stroke-width="2"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">폐광·공장 재생 공간</text></g><g transform="translate(148,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(B)</text><path d="M16 38 Q62 28 108 42 M16 54 Q62 44 108 58 M16 70 Q62 60 108 74 M16 84 Q62 74 108 86" fill="none" stroke="#1e293b" stroke-width="2.5"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">계단식 논·구들장 논</text></g><g transform="translate(284,22)"><rect width="124" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="62" y="-6" text-anchor="middle" font-size="11" font-weight="700">(C)</text><rect x="12" y="40" width="100" height="44" fill="#e0f2fe"/><polyline points="26,50 62,78 98,50" fill="none" stroke="#1e293b" stroke-width="3" stroke-dasharray="4,2"/><text x="62" y="98" text-anchor="middle" font-size="8.5" fill="#475569">연안 대나무 발(죽방렴)</text></g></svg>`,
+
+      q13: `<svg viewBox="0 0 430 132" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="430" height="132" fill="#fff"/><text x="215" y="16" font-size="9" font-weight="700" fill="#1e293b" text-anchor="middle">&lt;1인당 여행 경비(100만 원) 귀속 구조 비교&gt;</text><text x="10" y="44" font-size="9" font-weight="700" fill="#1e293b">A 리조트형</text><rect x="82" y="28" width="258" height="26" fill="#fda4af" stroke="#be123c"/><rect x="340" y="28" width="74" height="26" fill="#4f46e5" stroke="#312e81"/><text x="211" y="45" font-size="8.5" font-weight="700" fill="#881337" text-anchor="middle">외부 유출 78%(78만 원)</text><text x="377" y="45" font-size="8.5" font-weight="700" fill="#fff" text-anchor="middle">지역 22%</text><text x="10" y="84" font-size="9" font-weight="700" fill="#1e293b">B 지역밀착</text><rect x="82" y="68" width="86" height="26" fill="#fda4af" stroke="#be123c"/><rect x="168" y="68" width="246" height="26" fill="#4f46e5" stroke="#312e81"/><text x="125" y="85" font-size="8.2" font-weight="700" fill="#881337" text-anchor="middle">외부 26%</text><text x="291" y="85" font-size="8.5" font-weight="700" fill="#fff" text-anchor="middle">지역 잔류 74%(74만 원)</text><rect x="36" y="109" width="10" height="9" fill="#fda4af" stroke="#be123c"/><text x="50" y="117" font-size="8" fill="#334155">외부 귀속(다국적 리조트·항공·외부 여행사)</text><rect x="242" y="109" width="10" height="9" fill="#4f46e5" stroke="#312e81"/><text x="256" y="117" font-size="8" fill="#334155">지역 귀속(주민 숙소·식당·가이드)</text></svg>`,
+
+      q15: `<svg viewBox="0 0 420 175" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="175" fill="#f8fafc"/><path d="M180 175 Q270 110 420 82 L420 175 Z" fill="#e0f2fe"/><text x="345" y="150" font-size="11" font-weight="700" fill="#0369a1">바다</text><path d="M105 112 L195 62 L275 52 L212 95 L145 128 Z" fill="none" stroke="#059669" stroke-width="2.5"/><circle cx="105" cy="112" r="6" fill="#0f172a"/><text x="30" y="116" font-size="9" font-weight="700">지역 주민 민박</text><circle cx="195" cy="62" r="6" fill="#0f172a"/><text x="145" y="48" font-size="9" font-weight="700">로컬 식재료 식당</text><circle cx="275" cy="52" r="6" fill="#0f172a"/><text x="285" y="55" font-size="9" font-weight="700">전통 시장</text><circle cx="212" cy="95" r="6" fill="#0f172a"/><text x="222" y="99" font-size="9" font-weight="700">마을 공방 체험</text><text x="110" y="75" font-size="8.5" font-weight="700" fill="#047857">대중교통·도보 코스</text><text x="392" y="22" font-size="11" font-weight="700">N↑</text></svg>`,
+
+      q17: `<svg viewBox="0 0 420 135" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="135" fill="#f8fafc"/><rect x="12" y="22" width="190" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="107" y="16" text-anchor="middle" font-size="11" font-weight="700">(A) 친환경 열차</text><path d="M32 95 L155 95 L175 78 L155 68 L32 68 Z" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/><text x="107" y="116" text-anchor="middle" font-size="8.5" fill="#166534">재생에너지 · 대량 수송 · 저탄소</text><rect x="218" y="22" width="190" height="102" rx="6" fill="#fff" stroke="#334155"/><text x="313" y="16" text-anchor="middle" font-size="11" font-weight="700">(B) 도심항공교통(UAM)</text><ellipse cx="313" cy="66" rx="28" ry="11" fill="#e0e7ff" stroke="#3730a3" stroke-width="1.5"/><line x1="280" y1="50" x2="346" y2="50" stroke="#3730a3" stroke-width="2"/><text x="313" y="116" text-anchor="middle" font-size="8.5" fill="#3730a3">수직 이착륙(버티포트) · 도심 정체 해소</text></svg>`,
+
+      q18: `<svg viewBox="0 0 430 180" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="430" height="180" fill="#fff"/><g stroke="#e2e8f0" stroke-width="0.8" stroke-dasharray="2,2"><line x1="45" y1="22" x2="375" y2="22"/><line x1="45" y1="50" x2="375" y2="50"/><line x1="45" y1="78" x2="375" y2="78"/><line x1="45" y1="106" x2="375" y2="106"/></g><line x1="45" y1="22" x2="45" y2="134" stroke="#334155"/><line x1="375" y1="22" x2="375" y2="134" stroke="#334155"/><line x1="45" y1="134" x2="375" y2="134" stroke="#334155"/><g font-size="8.2" fill="#475569" text-anchor="end"><text x="40" y="25">80</text><text x="40" y="53">60</text><text x="40" y="81">40</text><text x="40" y="109">20</text><text x="40" y="137">0</text></g><text x="6" y="14" font-size="7.8" font-weight="700" fill="#334155">CO₂(kg/인)</text><g font-size="8" fill="#475569"><text x="380" y="25">6.0h</text><text x="380" y="53">4.5h</text><text x="380" y="81">3.0h</text><text x="380" y="109">1.5h</text><text x="380" y="137">0.0h</text></g><g fill="#94a3b8"><rect x="70" y="33" width="32" height="101"/><rect x="152" y="53" width="32" height="81"/><rect x="234" y="109" width="32" height="25"/><rect x="316" y="120" width="32" height="14"/></g><g font-size="8" font-weight="700" fill="#1e293b" text-anchor="middle"><text x="86" y="30">72kg</text><text x="168" y="50">58kg</text><text x="250" y="106">18kg</text><text x="332" y="117">10kg</text></g><polyline fill="none" stroke="#4f46e5" stroke-width="2" points="86,115 168,44 250,50 332,85"/><g fill="#fff" stroke="#4f46e5" stroke-width="1.8"><circle cx="86" cy="115" r="3"/><circle cx="168" cy="44" r="3"/><circle cx="250" cy="50" r="3"/><circle cx="332" cy="85" r="3"/></g><g font-size="7.8" font-weight="700" fill="#4f46e5" text-anchor="middle"><text x="86" y="128">1.0h</text><text x="168" y="38">4.8h</text><text x="250" y="44">4.5h</text><text x="332" y="79">2.6h</text></g><g font-size="8.5" font-weight="600" fill="#334155" text-anchor="middle"><text x="86" y="148">항공기</text><text x="168" y="148">승용차(1인)</text><text x="250" y="148">고속버스</text><text x="332" y="148">고속열차</text></g><rect x="76" y="161" width="10" height="8" fill="#94a3b8"/><text x="90" y="168" font-size="8" fill="#334155">1인당 탄소 배출량(좌축)</text><line x1="226" y1="165" x2="244" y2="165" stroke="#4f46e5" stroke-width="2"/><text x="249" y="168" font-size="8" fill="#334155">평균 소요 시간(우축)</text></svg>`,
+
+      q20: `<svg viewBox="0 0 420 175" class="w-full h-auto bg-white rounded-lg border border-slate-200"><rect width="420" height="175" fill="#f8fafc"/><path d="M210 175 Q300 120 420 95 L420 175 Z" fill="#e0f2fe"/><text x="355" y="152" font-size="11" font-weight="700" fill="#0369a1">바다</text><path d="M72 104 L218 128 L312 46 L190 76 Z" fill="none" stroke="#4f46e5" stroke-width="2.5"/><circle cx="72" cy="104" r="6" fill="#0f172a"/><text x="24" y="124" font-size="9" font-weight="700">기차역(출발)</text><circle cx="218" cy="128" r="6" fill="#059669"/><text x="228" y="138" font-size="9" font-weight="700">1일차: 생태 습지</text><circle cx="312" cy="46" r="6" fill="#d97706"/><text x="322" y="49" font-size="9" font-weight="700">3일차: 지질 공원</text><circle cx="190" cy="76" r="6" fill="#4f46e5"/><text x="145" y="64" font-size="9" font-weight="700">2일차: 전통 마을</text><text x="392" y="22" font-size="11" font-weight="700">N↑</text></svg>`
+    };
+
+    const QUESTIONS = [
+      {
+        id: 1, area: "Ⅰ. 행복하고 안전한 여행", std: "[12여지01-01]", diff: "중", type: "합답형", points: 5, answer: 4,
+        stem: "다음 여행 동아리 단체 대화방의 내용에 대한 옳은 설명만을 <보기>에서 있는 대로 고른 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm space-y-2 mb-3">
+            <div class="font-bold text-slate-800 text-center pb-1 border-b border-slate-200">[여행 동아리 단체 대화방]</div>
+            <div><span class="font-bold text-indigo-700">민수:</span> 해외 유명 관광지에 다녀와야 진짜 여행이지. 동네 골목을 산책하거나 영상으로 다른 나라를 보는 간접여행은 여행이라고 보기 어렵지 않아?</div>
+            <div><span class="font-bold text-emerald-700">지윤:</span> 나는 생각이 달라. 같은 장소라도 여행자의 경험과 시선에 따라 장소에 부여하는 의미가 달라지잖아. 가까운 동네에서도 새로운 느낌을 받을 수 있어.</div>
+            <div><span class="font-bold text-amber-700">현우:</span> 맞아. 여행은 일상에서 벗어나 낯선 공간을 경험함으로써 자신의 삶과 세계를 돌아보는 계기가 된다는 점이 중요하다고 봐.</div>
+          </div>
+          <div class="border border-slate-300 rounded-xl p-3 bg-white text-xs sm:text-sm space-y-1">
+            <div class="font-bold text-center text-slate-700 mb-1">&lt;보 기&gt;</div>
+            <p>ㄱ. 민수는 여행의 일상성과 간접여행의 의미를 간과하고 있다.</p>
+            <p>ㄴ. 지윤은 장소의 의미가 누구에게나 동일하게 고정되어 있다고 본다.</p>
+            <p>ㄷ. 현우는 여행이 자아 성찰과 세계 인식 확장에 기여한다고 본다.</p>
+            <p>ㄹ. 지윤과 현우 모두 여행을 단순한 이동이 아닌 경험의 과정으로 이해한다.</p>
+          </div>`,
+        choices: ["ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄹ", "ㄱ, ㄷ, ㄹ", "ㄴ, ㄷ, ㄹ"],
+        explanation: "민수는 여행의 일상성과 간접여행을 간과하고 있다(ㄱ). 지윤은 경험과 시선에 따라 장소의 의미가 달라진다고 보므로 ㄴ은 틀리다. 현우는 자아 성찰과 세계 인식 확장을 강조하며(ㄷ), 지윤·현우 모두 여행을 경험의 과정으로 이해한다(ㄹ)."
+      },
+      {
+        id: 2, area: "Ⅰ. 행복하고 안전한 여행", std: "[12여지01-02]", diff: "중", type: "정답형", points: 5, answer: 2,
+        imgPath: "images/q2.png", svgKey: "q2",
+        stem: "다음 자료의 여행 이동 방식 (A), (B)에 대한 지리적 설명으로 옳은 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300 mt-2">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5">구분</th><th class="border border-slate-300 p-1.5">(A)</th><th class="border border-slate-300 p-1.5">(B)</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">이동 속도</td><td class="border border-slate-300 p-1.5">시속 300km 안팎, 장거리 단시간 통과</td><td class="border border-slate-300 p-1.5">시속 4km 안팎, 하루 이동 거리 짧음</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">경유지 체류</td><td class="border border-slate-300 p-1.5">주요 정차역 대합실에서 환승·대기</td><td class="border border-slate-300 p-1.5">마을 어귀·쉼터 등 경로 곳곳에서 수시 체류</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">경관 인식</td><td class="border border-slate-300 p-1.5">차창 너머 넓은 풍경을 시각 중심으로 접함</td><td class="border border-slate-300 p-1.5">바람·소리·냄새 등 오감으로 경관 체감</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "(A)는 (B)보다 이동 과정의 경관을 오감으로 세밀하게 체험하는 데 유리하다.",
+          "(A)는 (B)에 비해 시·공간 압축 효과가 크며, 모빌리티 관점에서는 (A)의 철도역과 (B)의 도보 구간 모두 여행자의 경험이 이루어지는 장소로 본다.",
+          "(B)는 (A)보다 단위 시간당 이동 거리가 길어 원거리 지역 간 접근성을 높이는 데 적합하다.",
+          "모빌리티 관점에서는 (A)와 같은 기계적 교통수단만 연구 대상으로 삼고, (B)와 같은 신체적 이동은 제외한다.",
+          "(A)의 철도역 대합실은 출발지와 목적지를 잇는 단순 통로이므로 여행의 일부로 포함되지 않는다."
+        ],
+        explanation: "(A)는 고속철도, (B)는 도보 순례길이다. 고속철도는 시·공간 압축 효과가 크며, 모빌리티 관점에서는 철도역 대합실과 도보 이동 구간 모두 여행자의 경험이 축적되는 역동적 장소로 파악한다."
+      },
+      {
+        id: 3, area: "Ⅰ. 행복하고 안전한 여행", std: "[12여지01-02]", diff: "상", type: "부정형", points: 5, answer: 5,
+        imgPath: "images/q3.png", svgKey: "q3",
+        stem: "다음은 지리정보기술(GIS)을 활용해 작성한 가상의 해안 관광지 안전 지도와 여행 일정표이다. 안전한 여행 계획 수립의 관점에서 옳지 않은 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300 mt-2">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5">일정</th><th class="border border-slate-300 p-1.5">계획 내용</th><th class="border border-slate-300 p-1.5">기상 및 현지 정보</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">1일차 오전</td><td class="border border-slate-300 p-1.5">내륙 순환도로로 이동</td><td class="border border-slate-300 p-1.5">맑음, 해안가 파고 낮음</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">1일차 오후</td><td class="border border-slate-300 p-1.5">해안 산책로 탐방(만조 17:30)</td><td class="border border-slate-300 p-1.5">늦은 오후 태풍 간접 영향, 강풍·높은 파도 예보</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">1일차 숙박</td><td class="border border-slate-300 p-1.5">1번(해안 저지대) 또는 2번(내륙 고지대) 숙소</td><td class="border border-slate-300 p-1.5">야간 호우주의보 발효 가능성 높음</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "야간 호우와 침수 위험을 고려하면 1번 숙소보다 내륙 고지대에 위치한 2번 숙소를 선택하는 것이 안전하다.",
+          "1일차 오후에는 만조 시각과 강풍 예보를 고려하여 해안 산책로 탐방을 앞당기거나 내륙 코스로 변경해야 한다.",
+          "침수 위험 구역과 숙소, 대피소 정보를 하나의 지도에 중첩하면 위험 요인을 한눈에 파악하기 쉽다.",
+          "긴급 상황에 대비해 고지대 학교 대피소까지의 이동 경로와 소요 시간을 미리 확인해 두는 것이 필요하다.",
+          "지리정보기술은 출발 전 경로 탐색에만 활용되므로, 기상 악화 시 실시간 대피 경로 확인에는 적합하지 않다."
+        ],
+        explanation: "지리정보기술(GIS)과 디지털 지도는 출발 전 계획 수립뿐만 아니라 여행 중 기상 악화나 재난 발생 시 실시간 통제 구간과 대피 경로를 확인하는 데에도 매우 유용하게 활용된다."
+      },
+      {
+        id: 4, area: "Ⅰ. 행복하고 안전한 여행", std: "[12여지01-03]", diff: "하", type: "최선답형", points: 5, answer: 3,
+        stem: "다음 대화에서 교사의 질문에 대한 학생의 답변으로 가장 적절한 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm space-y-2">
+            <div><span class="font-bold text-indigo-700">태민:</span> 선생님, SNS에서 조회수가 높은 짧은 여행 영상만 보고 한 해변 마을에 갔는데, 막상 가 보니 영상과 달리 쓰레기도 많고 사람에 치여서 실망했어요.</div>
+            <div><span class="font-bold text-emerald-700">수아:</span> 저도 영상 속 예쁜 카페만 보고 찾아갔다가 교통편이 너무 불편해서 일정을 망친 적이 있어요.</div>
+            <div><span class="font-bold text-slate-900">교사:</span> 두 학생 모두 소셜미디어를 통한 간접여행 정보를 그대로 믿고 떠났다가 아쉬움을 겪었군요. 여행 정보를 탐색할 때 어떤 태도가 필요할까요?</div>
+          </div>`,
+        choices: [
+          "소셜미디어 영상은 모두 거짓 정보이므로 여행 준비 과정에서는 일절 참고하지 말아야 합니다.",
+          "조회수와 좋아요 수가 가장 많은 게시물을 고르면 여행지의 실제 모습을 가장 정확히 알 수 있습니다.",
+          "영상에 담긴 장면이 편집되거나 상업적으로 홍보된 것일 수 있음을 염두에 두고, 지도와 공식 관광 자료 등 여러 출처의 정보를 교차 확인해야 합니다.",
+          "여행지의 교통편이나 혼잡도는 현장에 도착한 뒤에 파악해도 충분하므로 사전 조사에 시간을 쓸 필요가 없습니다.",
+          "간접여행은 실제 여행과 무관하므로, 사전에 정보를 찾지 않고 즉흥적으로 이동하는 것이 언제나 바람직합니다."
+        ],
+        explanation: "SNS 기반 간접여행 정보는 특정 장면만 과장·편집되거나 상업적 홍보일 수 있으므로, 공식 관광청 자료와 지도·교통 정보 등을 교차 검증하는 비판적 정보 선별 능력이 필요하다."
+      },
+      {
+        id: 5, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-01]", diff: "중", type: "합답형", points: 5, answer: 4,
+        imgPath: "images/q5.jpg", svgKey: "q5",
+        stem: "다음은 군산 원도심의 근대문화유산과 생활문화 공간 탐방 지도이다. 이를 바탕으로 ‘여행지로서의 도시’에 대해 옳게 추론한 것만을 <보기>에서 고른 것은?",
+        stimulusHtml: `
+          <div class="border border-slate-300 rounded-xl p-3 bg-white text-xs sm:text-sm space-y-1 mt-2">
+            <div class="font-bold text-center text-slate-700 mb-1">&lt;보 기&gt;</div>
+            <p>ㄱ. 주택골목과 ③(이성당)처럼 주민의 평범한 생활문화 공간도 낯설게 바라보는 시선을 통해 여행지로 향유할 수 있다.</p>
+            <p>ㄴ. ①, ②, ④는 근대 은행과 옛 세관 창고를 철거하고 새 고층 건물을 지어 여행 매력을 높인 사례이다.</p>
+            <p>ㄷ. ①→②→주택골목→③→④의 도보 동선은 도시를 행정적 단위가 아닌 역사·감각·이야기의 공간으로 재해석한 것이다.</p>
+            <p>ㄹ. 이 탐방 코스는 주민의 일상 주거지인 주택골목과 맞닿아 있으므로 주민의 사생활을 존중하는 태도가 필요하다.</p>
+          </div>`,
+        choices: ["ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄹ", "ㄱ, ㄷ, ㄹ", "ㄴ, ㄷ, ㄹ"],
+        explanation: "① 구 조선은행(군산근대건축관), ② 구 일본제18은행(군산근대미술관), ④ 옛 군산세관 창고(인문학창고 정담)는 철거가 아니라 보존·재생하여 활용한 사례이다(ㄴ 오답). ㄱ, ㄷ, ㄹ은 모두 옳다."
+      },
+      {
+        id: 6, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-01]", diff: "상", type: "정답형", points: 5, answer: 4,
+        svgKey: "q6",
+        stem: "다음 그래프는 어느 도시의 골목 여행지 A 구역의 변화를 나타낸 것이다. 자료를 통해 추론할 수 있는 내용으로 옳은 것은?",
+        stimulusHtml: "",
+        choices: [
+          "방문객 수가 늘어날수록 A 구역의 원주민 거주 비율도 함께 높아졌다.",
+          "2015년에서 2025년 사이 상가 임대료가 안정되면서 소규모 지역 상점의 정착이 쉬워졌다.",
+          "A 구역은 방문객 감소로 인해 상권이 쇠퇴하고 빈집이 늘어나는 공동화 현상을 겪고 있다.",
+          "방문객 증가와 임대료 상승이 맞물리면서 기존 주민과 소규모 상점이 밀려나고, 지역 고유의 생활 경관이 약화될 우려가 크다.",
+          "원주민 거주 비율의 하락은 A 구역이 주거 기능을 회복하고 관광객 의존도가 낮아졌음을 의미한다."
+        ],
+        explanation: "방문객 수와 상가 임대료 지수가 급격히 상승하는 동안 원주민 거주 비율은 크게 하락하였다. 이는 관광지화(투어리스티피케이션)로 기존 주민과 소규모 상점이 밀려나는 현상을 보여 준다."
+      },
+      {
+        id: 7, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-02]", diff: "하", type: "배합형", points: 5, answer: 2,
+        imgPath: "images/q7.png", svgKey: "q7",
+        stem: "다음 사진 (A), (B), (C)에 나타난 문화경관과 그 상징적 의미를 바르게 연결한 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm space-y-1.5 mt-2">
+            <p><strong>(가)</strong> 높은 수직선과 뾰족한 첨탑은 하늘을 향한 신앙심을, 색유리 창(스테인드글라스)은 성경의 이야기를 빛으로 전달하는 상징체계를 담고 있다.</p>
+            <p><strong>(나)</strong> 우상 숭배를 금지하는 교리에 따라 인물화 대신 기하학적 문양과 문자로 내부를 장식하고, 첨탑에서 하루 다섯 번 예배 시간을 알린다.</p>
+            <p><strong>(다)</strong> 부처의 사리를 모시는 탑과 법당을 중심으로 배치하며, 자연 지형과 어우러지는 가람 구조를 통해 수행과 깨달음의 공간을 구현한다.</p>
+          </div>`,
+        choices: [
+          "A-(가), B-(나), C-(다)",
+          "A-(나), B-(다), C-(가)",
+          "A-(나), B-(가), C-(다)",
+          "A-(다), B-(나), C-(가)",
+          "A-(다), B-(가), C-(나)"
+        ],
+        explanation: "(A)는 돔과 미나레트(첨탑)가 특징인 이슬람 모스크-(나), (B)는 석탑과 법당이 어우러진 불교 사찰-(다), (C)는 수직 첨탑과 스테인드글라스가 특징인 고딕 대성당-(가)이다."
+      },
+      {
+        id: 8, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-02]", diff: "중", type: "부정형", points: 5, answer: 5,
+        imgPath: "images/q8.png", svgKey: "q8",
+        stem: "다음 사진과 여행 후기를 신문화지리학 관점과 여행지 주민 배려의 태도에서 비판적으로 검토한 내용으로 적절하지 않은 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm mt-2 leading-relaxed">
+            <div class="font-bold text-slate-800 mb-1">[어느 여행자의 블로그 후기]</div>
+            “전통 가옥이 모여 있는 마을에 다녀왔다. 주민들이 실제로 사는 집 마당이 궁금해서 담장 너머로 몰래 사진을 찍어 올렸다. 전통 의상을 빌려 입고 배경처럼 사진을 찍는 건 재미있었지만, 정작 주민들이 현대식 옷을 입고 스마트폰을 쓰는 모습을 보니 ‘원래 모습 그대로’가 아니라서 조금 실망스러웠다.”
+          </div>`,
+        choices: [
+          "주민의 동의 없이 주거지 내부를 촬영해 공개하는 행위는 주민의 사생활과 정주권을 침해한다.",
+          "전통 의상과 마을 경관을 그 속에 담긴 문화적 맥락 없이 사진 배경으로만 소비하는 태도는 피상적이다.",
+          "여행지 주민의 문화 역시 시대 변화에 따라 현재진행형으로 변화한다는 점을 이해할 필요가 있다.",
+          "신문화지리학 관점에서는 경관의 겉모습뿐만 아니라 주민들의 삶과 가치관에 공감하는 태도를 중시한다.",
+          "여행자가 기대하는 전통적 이미지를 유지하기 위해 주민의 생활 방식 변화를 제한하는 것이 문화경관 보존의 우선 과제이다."
+        ],
+        explanation: "여행자의 기대에 맞추어 지역 주민의 현대적 생활 방식 변화를 제한하자는 주장은 주민을 관광의 배경이나 구경거리로 대상화하는 태도이므로 적절하지 않다."
+      },
+      {
+        id: 9, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-03]", diff: "상", type: "합답형", points: 5, answer: 3,
+        stem: "다음 자료는 기후변화가 A, B 지역의 여행자와 지역 주민에게 미치는 영향을 비교한 것이다. 이에 대한 옳은 설명만을 <보기>에서 고른 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300 mb-3">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5">구분</th><th class="border border-slate-300 p-1.5">A 지역 (알프스 스키 마을)</th><th class="border border-slate-300 p-1.5">B 지역 (열대 산호초 섬)</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">기후변화 양상</td><td class="border border-slate-300 p-1.5">겨울철 적설량 감소, 빙하 후퇴</td><td class="border border-slate-300 p-1.5">해수면 상승, 산호 백화 심화</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">여행자 대응</td><td class="border border-slate-300 p-1.5">고위도 국가로 목적지 변경 또는 여름 트레킹 전환</td><td class="border border-slate-300 p-1.5">사라지기 전에 가야 한다며 단기 방문 급증</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">지역 주민 대응</td><td class="border border-slate-300 p-1.5">인공 제설 비용 부담, 산사태 위험 노출</td><td class="border border-slate-300 p-1.5">지하수 염수화, 어업 기반 약화, 침수 위협</td></tr>
+            </tbody>
+          </table>
+          <div class="border border-slate-300 rounded-xl p-3 bg-white text-xs sm:text-sm space-y-1">
+            <div class="font-bold text-center text-slate-700 mb-1">&lt;보 기&gt;</div>
+            <p>ㄱ. A, B 모두 여행자는 대체 여행지를 선택할 수 있지만, 주민은 삶의 터전과 생계가 직접 위협받는다.</p>
+            <p>ㄴ. B 지역에서 나타나는 단기 방문 급증은 항공 이동에 따른 온실가스 배출을 늘려 기후변화를 더욱 악화시킬 수 있다.</p>
+            <p>ㄷ. A 지역의 인공 제설 확대는 수자원과 에너지 소비를 줄여 장기적인 지역 지속가능성을 높인다.</p>
+            <p>ㄹ. 기후변화로 자연경관이 훼손될 때 겪는 공간적 제약은 여행자와 지역 주민에게 동일한 수준으로 나타난다.</p>
+          </div>`,
+        choices: ["ㄱ, ㄷ", "ㄴ, ㄹ", "ㄱ, ㄴ", "ㄱ, ㄴ, ㄷ", "ㄴ, ㄷ, ㄹ"],
+        explanation: "여행자는 대체지 선택이 가능하나 주민은 생계와 주거가 직접 위협받는 비대칭성이 나타난다(ㄱ). 산호초 섬 단기 방문 급증은 항공 탄소 배출을 늘린다(ㄴ). 인공 제설은 물·에너지 소비를 늘리며(ㄷ 오답), 공간적 제약은 주민에게 훨씬 크다(ㄹ 오답)."
+      },
+      {
+        id: 10, area: "Ⅱ. 문화와 자연을 찾아가는 여행", std: "[12여지02-04]", diff: "중", type: "최선답형", points: 5, answer: 1,
+        stem: "다음은 어느 지방자치단체의 지오투어리즘 후보지 평가표이다. 지오사이트 선정 기준을 고려할 때 가장 적합한 후보지와 그 이유로 옳은 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5">후보</th><th class="border border-slate-300 p-1.5">자연적 가치</th><th class="border border-slate-300 p-1.5">심미적 조화</th><th class="border border-slate-300 p-1.5">인간과의 상호 작용 및 활용</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">(가)</td><td class="border border-slate-300 p-1.5">석회암 카르스트·돌리네</td><td class="border border-slate-300 p-1.5">농경지·구릉 조화</td><td class="border border-slate-300 p-1.5">주민 지질 해설사 도보 탐방로 및 지역 농산물 체험 연계</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">(나)</td><td class="border border-slate-300 p-1.5">주상절리 해안 발달</td><td class="border border-slate-300 p-1.5">해안 절벽 우수</td><td class="border border-slate-300 p-1.5">해식애 전면 대형 유리 전망대·케이블카·외부 리조트</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">(다)</td><td class="border border-slate-300 p-1.5">하천 범람원 충적지</td><td class="border border-slate-300 p-1.5">인공 조명 야경</td><td class="border border-slate-300 p-1.5">지형과 무관한 대형 쇼핑몰·테마파크 중심 개발</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">(라)</td><td class="border border-slate-300 p-1.5">고산 빙하 지형 분포</td><td class="border border-slate-300 p-1.5">원시림·암봉 절경</td><td class="border border-slate-300 p-1.5">주민 경제활동과 교육적 활용까지 전면 금지</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "(가) — 자연적 가치와 심미적인 조화를 보전하면서, 주민 참여와 교육적 체험을 통해 인간과 자연의 지속가능한 상호 작용을 이루기 때문이다.",
+          "(나) — 대규모 인공 시설과 외부 리조트를 유치해 접근성과 숙박 편의를 높이는 것이 지오투어리즘의 핵심 기준이기 때문이다.",
+          "(다) — 자연 지형의 희소성보다 대형 쇼핑몰과 야간 조명을 통한 단기 관광객 유치가 지오사이트의 우선 조건이기 때문이다.",
+          "(라) — 지오투어리즘은 교육적 활용이나 주민 참여를 배제하고 출입을 전면 통제하는 절대 보전만을 추구하기 때문이다.",
+          "(가), (나) — 두 지역 모두 지형적 가치가 높으므로 개발 방식이나 지역사회 환원 여부와 관계없이 동일한 지오투어리즘 효과를 거둘 수 있다."
+        ],
+        explanation: "지오투어리즘은 지형 경관의 자연적 가치와 심미적 조화를 보전하면서, 주민 참여와 교육·체험을 통해 인간과 자연의 지속가능한 상호 작용을 도모한다. (가)가 세 기준을 모두 충족한다."
+      },
+      {
+        id: 11, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-01]", diff: "하", type: "배합형", points: 5, answer: 5,
+        imgPath: "images/q11.png", svgKey: "q11",
+        stem: "다음 사진 (A), (B), (C)에 해당하는 유산의 성격과 여행지로서의 성찰적 가치를 바르게 연결한 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs sm:text-sm space-y-1.5 mt-2">
+            <p><strong>(가)</strong> 산지 경사면과 섬의 자연조건에 적응해 돌을 쌓아 만든 계단식 논·구들장 논으로, 자연과 인간의 지혜로운 농업 생태 보전 과정을 보여 준다.</p>
+            <p><strong>(나)</strong> 조수 간만의 차가 큰 연안에 대나무 발을 설치해 물고기를 잡는 전통 어업 유산으로, 생태 친화적인 어촌 생활사와 전통 어법을 되돌아보게 한다.</p>
+            <p><strong>(다)</strong> 석탄 산업 쇠퇴로 문을 닫은 광산 시설을 철거하지 않고 문화 공간으로 재생하여, 산업화 시대의 에너지 생산과 지역 변화의 과정을 성찰하게 한다.</p>
+          </div>`,
+        choices: [
+          "A-(가), B-(나), C-(다)",
+          "A-(나), B-(가), C-(다)",
+          "A-(나), B-(다), C-(가)",
+          "A-(다), B-(나), C-(가)",
+          "A-(다), B-(가), C-(나)"
+        ],
+        explanation: "(A)는 폐광 시설을 문화 공간으로 재생한 산업 유산-(다), (B)는 계단식 논·구들장 논 농업 유산-(가), (C)는 조수 간만의 차를 이용한 죽방렴 어업 유산-(나)이다."
+      },
+      {
+        id: 12, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-01]", diff: "중", type: "합답형", points: 5, answer: 2,
+        stem: "다음 답사 보고서의 밑줄 친 ㉠~㉣ 중, 평화여행 및 다크투어리즘의 취지에 부합하는 서술만을 있는 대로 고른 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm leading-relaxed">
+            <div class="font-bold text-slate-800 text-center mb-1.5">[제주 4·3 평화공원 및 비무장지대(DMZ) 답사 보고서]</div>
+            이번 답사를 통해 전쟁과 분단, 국가 폭력의 상처가 새겨진 공간을 직접 걸어 보았다.
+            <span class="underline decoration-indigo-500 font-semibold">㉠ 이러한 장소를 찾는 일은 과거의 비극을 기억하고 인권과 평화의 가치를 성찰하는 계기가 된다.</span>
+            다만 <span class="underline decoration-indigo-500 font-semibold">㉡ 과거의 아픈 역사는 이미 지나간 일이므로 오늘날 우리가 살아가는 사회의 갈등이나 인권 문제와는 분리해서 보아야 한다.</span>
+            또한 <span class="underline decoration-indigo-500 font-semibold">㉢ 추모 공간에서는 희생자의 아픔을 단순한 구경거리로 소비하지 않도록 예의를 지키고 공감하는 태도가 필요하다.</span>
+            아울러 <span class="underline decoration-indigo-500 font-semibold">㉣ 평화여행은 갈등의 원인을 돌아보기보다 상대 집단에 대한 적대감과 배타적 감정을 키우는 방향으로 활용되어야 한다.</span>
+          </div>`,
+        choices: ["㉠, ㉡", "㉠, ㉢", "㉡, ㉣", "㉠, ㉢, ㉣", "㉡, ㉢, ㉣"],
+        explanation: "다크투어리즘과 평화여행은 과거의 비극을 기억해 오늘날의 인권과 평화를 성찰하며(㉠), 희생자의 아픔을 구경거리로 소비하지 않도록 예의를 지키는 태도가 필요하다(㉢)."
+      },
+      {
+        id: 13, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-02]", diff: "상", type: "부정형", points: 5, answer: 1,
+        svgKey: "q13",
+        stem: "다음 그래프는 동일한 지역을 방문하는 두 여행 상품 A(리조트형)와 B(지역 밀착형)의 여행 경비 귀속 구조를 비교한 것이다. 이에 대한 해석으로 옳지 않은 것은?",
+        stimulusHtml: "",
+        choices: [
+          "A 상품은 총 지출액이 같으므로 B 상품과 동일한 수준의 지역 경제 활성화 효과를 낸다.",
+          "A 상품은 여행 경비의 대부분이 외부로 빠져나가는 경제적 누출 현상이 두드러진다.",
+          "B 상품은 주민 운영 숙소와 로컬 식당, 현지 가이드 이용 비중이 높아 지역 환원 효과가 크다.",
+          "공정여행은 A 상품보다 B 상품처럼 여행자의 지출이 지역 주민에게 공정하게 돌아가는 구조를 지향한다.",
+          "여행지의 경제적 지속가능성을 높이려면 방문객 수뿐만 아니라 경비의 지역 내 잔류 비율도 함께 살펴야 한다."
+        ],
+        explanation: "총 지출액은 100만 원으로 같지만, A는 22만 원만 지역에 남고 78만 원이 외부로 유출되는 반면, B는 74만 원이 지역에 잔류하므로 지역 경제 활성화 효과에 큰 차이가 난다."
+      },
+      {
+        id: 14, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-02]", diff: "중", type: "합답형", points: 5, answer: 4,
+        stem: "다음 인기 관광지의 인터뷰 기사를 읽고, 오버투어리즘과 공존 방안에 대해 옳게 추론한 것만을 <보기>에서 고른 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm space-y-2 mb-3">
+            <div class="font-bold text-slate-800 text-center pb-1 border-b border-slate-200">[현장 인터뷰 — 관광객 급증, 엇갈리는 시선]</div>
+            <div><span class="font-bold text-rose-700">주민(갑):</span> 주말마다 골목이 너무 시끄럽고 쓰레기가 넘쳐요. 집 앞 주차장까지 막혀서 일상생활이 힘들 정도입니다.</div>
+            <div><span class="font-bold text-indigo-700">상인(을):</span> 관광객이 늘면서 매출이 올라 다행이지만, 최근 건물 임대료가 급등해서 오래 장사해 온 가게들이 하나둘 떠나고 있어요.</div>
+            <div><span class="font-bold text-emerald-700">관광객(병):</span> SNS에서 보고 왔는데 사람이 너무 많고 줄만 서다가 가네요. 조용히 마을 분위기를 느낄 수 있었으면 좋겠어요.</div>
+          </div>
+          <div class="border border-slate-300 rounded-xl p-3 bg-white text-xs sm:text-sm space-y-1">
+            <div class="font-bold text-center text-slate-700 mb-1">&lt;보 기&gt;</div>
+            <p>ㄱ. 수용 능력을 초과한 관광객 집중은 주민의 정주권 침해와 소음·쓰레기 문제를 유발한다.</p>
+            <p>ㄴ. 상인(을)의 발언은 관광 활성화가 임대료 상승과 기존 상권 이탈로 이어질 수 있음을 보여 준다.</p>
+            <p>ㄷ. 관광객(병)은 방문객이 많을수록 여행 만족도가 높아진다고 느끼고 있다.</p>
+            <p>ㄹ. 방문 시간·인원 분산과 주민 참여형 관리 정책을 통해 이해관계자 간 공존을 모색해야 한다.</p>
+          </div>`,
+        choices: ["ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄷ", "ㄱ, ㄴ, ㄹ", "ㄴ, ㄷ, ㄹ"],
+        explanation: "관광객(병)은 지나친 혼잡으로 오히려 여행 만족도가 떨어졌다고 말하고 있다(ㄷ 오답). ㄱ, ㄴ, ㄹ은 오버투어리즘의 문제와 해결 방향을 정확히 짚고 있다."
+      },
+      {
+        id: 15, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-03]", diff: "하", type: "정답형", points: 5, answer: 3,
+        imgPath: "images/q15.png", svgKey: "q15",
+        stem: "다음 로컬 큐레이터가 기획한 공정여행 코스 안내도를 바탕으로, 지속가능한 여행의 원칙이 반영된 이동 및 체험 구성에 대한 설명으로 옳은 것은?",
+        stimulusHtml: "",
+        choices: [
+          "대중교통·도보 코스 대신 개인 승용차로만 이동하는 것이 지역 생태 보전에 가장 유리하다.",
+          "지역 주민 민박과 로컬 식재료 식당은 외부 대형 유통망을 통해 운영되므로 지역 내 자금 순환과 관련이 적다.",
+          "대중교통·도보 이동과 지역 주민 민박, 로컬 식재료 식당, 마을 공방 체험, 전통 시장을 연계하면 탄소 배출을 줄이고 지역 경제 환원을 높일 수 있다.",
+          "마을 공방 체험과 전통 시장 방문은 주민과의 교류를 줄여 지역 고유의 문화를 획일화한다.",
+          "외부 대형 프랜차이즈 리조트를 중심으로 일정을 바꾸면 지역 공동체의 삶을 가장 깊이 체험할 수 있다."
+        ],
+        explanation: "대중교통·도보 이동과 지역 주민 민박, 로컬 식재료 식당, 마을 공방 체험, 전통 시장의 연계는 저탄소 이동과 지역 경제 환원, 주민 교류를 동시에 실현하는 공정여행의 모범 사례이다."
+      },
+      {
+        id: 16, area: "Ⅲ. 성찰과 공존을 위한 여행", std: "[12여지03-03]", diff: "중", type: "부정형", points: 5, answer: 5,
+        stem: "다음은 어느 여행사가 제시한 공정여행 상품 기획안이다. 공정여행의 취지에 비추어 이 기획안을 비판한 내용으로 적절하지 않은 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5 w-20">항목</th><th class="border border-slate-300 p-1.5">기획안 세부 내용</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">숙박</td><td class="border border-slate-300 p-1.5">외부 다국적 자본이 소유한 해변 대형 고급 호텔 이용</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">식사</td><td class="border border-slate-300 p-1.5">현지 주민 운영 뷔페식당 이용 (단, 식재료 대부분은 수입산)</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">체험</td><td class="border border-slate-300 p-1.5">주민의 사전 동의 없이 전통 마을 생활 공간을 자유롭게 둘러보는 투어</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">홍보 문구</td><td class="border border-slate-300 p-1.5">“수익금의 1%를 환경단체에 기부하는 완벽한 공정여행!”</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "외부 자본 소유의 대형 호텔을 이용하면 숙박비의 상당 부분이 지역 밖으로 빠져나간다.",
+          "수입 식재료 위주의 식사는 지역 농어업인의 소득으로 이어지지 않고 식품 이동에 따른 탄소 배출을 늘린다.",
+          "주민의 동의 없이 생활 공간을 둘러보는 체험은 주민을 소외시키고 사생활을 침해할 수 있다.",
+          "실질적인 공정성 없이 ‘공정여행’이라는 이름만 앞세워 홍보하는 것은 형식적인 상업화(그린워싱)에 해당한다.",
+          "수익금의 일부를 외부 환경단체에 기부하는 계획이 포함되어 있으므로, 숙박·식사·체험 방식과 무관하게 공정여행의 핵심 요건을 충족한다."
+        ],
+        explanation: "수익금 1% 기부만으로 외부 자본 숙박, 수입 식재료, 주민 동의 없는 투어 등 비공정 구조를 정당화할 수 없다. 이는 형식적 상업화(그린워싱)에 해당한다."
+      },
+      {
+        id: 17, area: "Ⅳ. 미래 사회와 여행", std: "[12여지04-01]", diff: "중", type: "정답형", points: 5, answer: 2,
+        imgPath: "images/q17.png", svgKey: "q17",
+        stem: "다음 자료는 교통·기술 발달에 따라 나타나는 두 가지 미래 여행 이동 방식 (A), (B)를 비교한 것이다. 이에 대한 설명으로 옳은 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300 mt-2">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5">구분</th><th class="border border-slate-300 p-1.5">(A) 친환경 열차</th><th class="border border-slate-300 p-1.5">(B) 도심항공교통(UAM)</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">이동 특성</td><td class="border border-slate-300 p-1.5">재생에너지 전력 활용 중·장거리 대량 수송</td><td class="border border-slate-300 p-1.5">도심 상공 수직 이착륙, 단거리 정체 구간 통과</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">접근·비용</td><td class="border border-slate-300 p-1.5">비교적 저렴한 요금, 대중적 접근성 높음</td><td class="border border-slate-300 p-1.5">초기 인프라(버티포트) 구축 비용과 요금 높음</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">환경·공간</td><td class="border border-slate-300 p-1.5">1인당 탄소 배출 적고 자연경관 조망 유리</td><td class="border border-slate-300 p-1.5">소음·항로 안전 관리와 도심 수용성 과제 존재</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "(A)는 (B)보다 1인당 탄소 배출량이 많아 생태전환 여행에 부적합하다.",
+          "(A)는 대중적 접근성과 저탄소 이동에 유리하고, (B)는 도심 교통 혼잡을 피하는 새로운 이동 수단이나 비용·소음·안전 측면의 과제를 함께 고려해야 한다.",
+          "(B)는 기존 철도망을 그대로 이용하므로 별도의 이착륙장(버티포트) 시설이 필요 없다.",
+          "(B)는 (A)보다 한 번에 수송할 수 있는 인원이 많아 대중교통의 핵심 수단으로 즉각 대체되고 있다.",
+          "(A)와 (B) 모두 미래 기술이므로 요금 수준이나 지역 공간에 미치는 영향에는 차이가 없다."
+        ],
+        explanation: "(A) 친환경 열차는 대중성과 저탄소 이동에 유리하고, (B) 도심항공교통(UAM)은 도심 정체 해소에 강점이 있으나 높은 비용, 버티포트 구축, 소음·안전 관리 등의 과제를 동반한다."
+      },
+      {
+        id: 18, area: "Ⅳ. 미래 사회와 여행", std: "[12여지04-01]", diff: "상", type: "합답형", points: 5, answer: 4,
+        svgKey: "q18",
+        stem: "다음 그래프는 동일 구간 이동 시 교통수단별 1인당 탄소 배출량과 소요 시간을 나타낸 것이다. 이를 바탕으로 미래의 지속가능한 여행 이동 방식에 대해 옳게 추론한 것만을 <보기>에서 고른 것은?",
+        stimulusHtml: `
+          <div class="border border-slate-300 rounded-xl p-3 bg-white text-xs sm:text-sm space-y-1 mt-2">
+            <div class="font-bold text-center text-slate-700 mb-1">&lt;보 기&gt;</div>
+            <p>ㄱ. 항공기는 소요 시간이 가장 짧지만 1인당 탄소 배출량이 가장 많아 기후위기 대응 측면에서 부담이 크다.</p>
+            <p>ㄴ. 승용차 1인 탑승은 고속버스나 고속열차에 비해 1인당 탄소 배출량이 적다.</p>
+            <p>ㄷ. 고속열차는 이동 시간의 효율성과 저탄소 이동의 균형을 비교적 잘 맞추는 대안이 될 수 있다.</p>
+            <p>ㄹ. 미래 여행에서는 이동 속도와 편의성뿐만 아니라 생태적 영향을 함께 고려하는 선택이 중요해진다.</p>
+          </div>`,
+        choices: ["ㄱ, ㄴ", "ㄱ, ㄷ", "ㄴ, ㄹ", "ㄱ, ㄷ, ㄹ", "ㄴ, ㄷ, ㄹ"],
+        explanation: "항공기는 탄소 배출(72kg)이 최대이고(ㄱ), 승용차 1인 탑승(58kg)은 고속버스(18kg)·고속열차(10kg)보다 훨씬 많다(ㄴ 오답). 고속열차는 효율과 저탄소의 균형 대안이다(ㄷ, ㄹ)."
+      },
+      {
+        id: 19, area: "Ⅳ. 미래 사회와 여행", std: "[12여지04-02]", diff: "중", type: "정답형", points: 5, answer: 1,
+        stem: "다음 대화에 나타난 미디어·AI 기술과 여행의 관계에 대한 이해로 가장 적절한 것은?",
+        stimulusHtml: `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs sm:text-sm space-y-2">
+            <div><span class="font-bold text-indigo-700">서준:</span> 요즘은 AI 여행 플래너와 알고리즘 추천 영상만 따라가면 실패 없이 남들 다 가는 곳을 편하게 다녀올 수 있어.</div>
+            <div><span class="font-bold text-rose-700">하은:</span> 알고리즘이 추천하는 곳에만 사람이 몰리면 그 지역 주민은 불편해지고, 정작 나만의 시선으로 장소를 발견하는 재미가 줄어들지 않을까?</div>
+            <div><span class="font-bold text-emerald-700">도현:</span> 그래도 AR 가이드와 실시간 번역 앱 같은 기술은 낯선 지역에서 주민과 소통하고 안전하게 이동하는 데 큰 도움이 돼.</div>
+          </div>`,
+        choices: [
+          "하은은 미디어 알고리즘 의존에 따른 여행지의 획일화와 지역사회 부담을, 도현은 디지털 기술이 여행의 안전성과 소통을 돕는 긍정적 역할을 지적하고 있다.",
+          "서준은 알고리즘 추천을 통해 남들과 다른 독창적인 여행 경로를 스스로 개척하는 태도를 강조하고 있다.",
+          "하은은 디지털 기술의 발달이 지역 주민과의 갈등을 줄이는 데 가장 효과적이라고 주장하고 있다.",
+          "도현은 여행 중 스마트폰과 AR 가이드의 사용을 전면 중단해야 안전하게 이동할 수 있다고 보고 있다.",
+          "세 학생 모두 미래 여행에서는 인간의 주체적 판단보다 AI의 자동 추천에 전적으로 의존해야 한다는 데 동의하고 있다."
+        ],
+        explanation: "하은은 알고리즘 쏠림에 따른 획일화와 주민 불편·주체성 약화를 우려하고 있으며, 도현은 AR 가이드와 번역 앱이 안전과 소통을 돕는 긍정적 기능을 짚고 있다."
+      },
+      {
+        id: 20, area: "Ⅳ. 미래 사회와 여행", std: "[12여지04-02]", diff: "상", type: "최선답형", points: 5, answer: 3,
+        imgPath: "images/q20.png", svgKey: "q20",
+        stem: "다음은 한 학생이 작성한 2박 3일 생태·문화 여행 동선도와 포트폴리오 초안이다. 여행의 가치를 재발견하고 지속가능한 여행을 실천하기 위한 보완 방안으로 가장 적절한 것은?",
+        stimulusHtml: `
+          <table class="w-full text-xs border-collapse border border-slate-300 mt-2">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-300 p-1.5 w-20">항목</th><th class="border border-slate-300 p-1.5">포트폴리오 초안 내용</th></tr></thead>
+            <tbody>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">이동·동선</td><td class="border border-slate-300 p-1.5">기차역 출발 후 1일차(생태 습지)→2일차(전통 마을)→3일차(지질 공원)를 자가용으로 왕복하며 하루 15분씩 스쳐 지나감</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">체험·식사</td><td class="border border-slate-300 p-1.5">방문지마다 인증 사진만 촬영, 고속도로 휴게소·대형 프랜차이즈 이용</td></tr>
+              <tr><td class="border border-slate-300 p-1.5 font-bold text-center bg-slate-50">정리·성찰</td><td class="border border-slate-300 p-1.5">방문지 사진 목록만 첨부하고 느낀 점이나 다음 여행 계획·성찰 기록 생략</td></tr>
+            </tbody>
+          </table>`,
+        choices: [
+          "하루 방문 명소를 10곳으로 늘려 짧은 시간 안에 더 많은 사진을 수집하도록 일정을 압축한다.",
+          "기차역 대신 전 구간 개인 승용차 이동으로 바꾸어 탄소 배출량과 무관하게 속도를 높인다.",
+          "지도의 순환 동선(기차역→생태 습지→지질 공원→전통 마을→기차역)에 맞춰 대중교통과 체류 시간을 늘리고, 지역 교류 및 여행 후 성찰 기록을 추가한다.",
+          "식사 시간을 줄이기 위해 전통 마을 식당 이용을 배제하고 편의점 간편식과 프랜차이즈 매장만 이용한다.",
+          "여행 포트폴리오는 사진 기록이 핵심이므로, 여행 전 계획 수립과 여행 후 성찰 과정은 모두 삭제한다."
+        ],
+        explanation: "지도의 순환 동선에 맞춰 대중교통을 이용하고 체류 시간과 지역 교류를 늘리며, 여행 후 느낀 점과 성찰 기록을 보완하는 것이 여행 포트폴리오의 취지에 가장 부합한다."
+      }
+    ];
+
+    const CIRCLED = ["", "①", "②", "③", "④", "⑤"];
+
+    // =========================================================================
+    // [2] 상태 관리 및 Firebase 초기화
+    // =========================================================================
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'travel-geo-live-2026';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let isFirebaseReady = false;
+
+    let currentRole = null; // 'teacher' | 'student'
+    let currentRoom = '';
+    let teacherSortMode = 'id'; // 'id' | 'error'
+    let activeTeacherModalQid = null;
+
+    // 학생 상태
+    let studentInfo = { id: '', name: '', key: '' };
+    let studentAnswers = {}; // { qId: choiceNum }
+    let studentCurrentIdx = 0;
+    let studentSubmitted = false;
+
+    // 실시간 데이터 캐시 (Firestore + 시뮬레이션 병합)
+    let roomResponses = {}; // { studentKey: { studentId, studentName, answers, submitted, score } }
+    let latestFeedback = null; // { questionId, comment, pushedAt }
+    let unsubResponses = null;
+    let unsubFeedback = null;
+
+    async function initFirebaseWithConfig(configObj) {
+      try {
+        const app = initializeApp(configObj, 'liveQuiz_' + Date.now());
+        db = getFirestore(app);
+        auth = getAuth(app);
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        isFirebaseReady = true;
+        updateSyncBadges(true);
+        return true;
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        isFirebaseReady = false;
+        updateSyncBadges(false);
+        return false;
+      }
+    }
+
+    function updateSyncBadges(connected) {
+      const landingBadge = document.getElementById('landing-sync-badge');
+      const teacherPill = document.getElementById('teacher-sync-pill');
+      if (connected) {
+        landingBadge.textContent = '실시간 서버 연결됨';
+        landingBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+        teacherPill.textContent = '실시간 연동 중';
+        teacherPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+      } else {
+        landingBadge.textContent = '로컬·시뮬레이션 모드';
+        landingBadge.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+        teacherPill.textContent = '로컬·시뮬레이션 모드';
+        teacherPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+      }
+    }
+
+    // 페이지 로드 시 자동 초기화 및 URL 파라미터(?room=...) 체크
+    window.addEventListener('DOMContentLoaded', async () => {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        try {
+          const parsed = JSON.parse(__firebase_config);
+          await initFirebaseWithConfig(parsed);
+        } catch (e) {
+          updateSyncBadges(false);
+        }
+      } else {
+        updateSyncBadges(false);
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get('room');
+      if (roomParam) {
+        document.getElementById('student-room-input').value = roomParam.toUpperCase();
+        showToast(`방 코드 [${roomParam.toUpperCase()}]가 자동 입력되었습니다. 학번과 이름을 입력해 입장하세요.`, 'info');
+      }
+      renderSpecTable();
+    });
+
+    // =========================================================================
+    // [3] 유틸리티 (토스트, 모달, 복사, 이미지/SVG 폴백)
+    // =========================================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        warn: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs sm:text-sm font-semibold animate-slide-down ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.3s';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+    window.openFirebaseModal = () => document.getElementById('modal-firebase').classList.remove('hidden');
+
+    window.applyManualFirebaseConfig = async () => {
+      const raw = document.getElementById('firebase-config-textarea').value.trim();
+      try {
+        const cfg = JSON.parse(raw);
+        const ok = await initFirebaseWithConfig(cfg);
+        if (ok) {
+          closeModal('modal-firebase');
+          showToast('Firebase 실시간 연동이 완료되었습니다!', 'success');
+          if (currentRoom) subscribeRoomData(currentRoom);
+        } else {
+          showToast('Firebase 연결에 실패했습니다. 설정 값을 확인해 주세요.', 'error');
+        }
+      } catch (e) {
+        showToast('올바른 JSON 형식이 아닙니다.', 'error');
+      }
+    };
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('클립보드에 복사되었습니다!', 'success');
+      } catch (e) {
+        showToast('복사에 실패했습니다. 직접 선택해 복사해 주세요.', 'warn');
+      }
+      ta.remove();
+    }
+
+    function buildVisualHtml(q) {
+      if (!q.imgPath && !q.svgKey) return '';
+      const svgContent = q.svgKey ? SVG_MAP[q.svgKey] : '';
+      if (q.imgPath) {
+        // 외부 이미지 우선 로드, 실패 시 내장 SVG 자동 폴백
+        return `
+          <div class="my-3">
+            <img src="${q.imgPath}" alt="${q.id}번 자료"
+              class="w-full max-h-64 object-contain rounded-xl border border-slate-200 bg-white mx-auto"
+              onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+            <div style="display:none;">${svgContent}</div>
+          </div>`;
+      }
+      return `<div class="my-3">${svgContent}</div>`;
+    }
+
+    // =========================================================================
+    // [4] Firestore 실시간 구독 (RULE 1, 2, 3 준수)
+    // =========================================================================
+    function subscribeRoomData(roomCode) {
+      if (unsubResponses) { unsubResponses(); unsubResponses = null; }
+      if (unsubFeedback) { unsubFeedback(); unsubFeedback = null; }
+      if (!isFirebaseReady || !currentUser || !db) return;
+
+      // RULE 1: /artifacts/{appId}/public/data/{collectionName}
+      // RULE 2: 단순 collection() 쿼리 후 JS 메모리에서 필터링
+      const respCol = collection(db, 'artifacts', appId, 'public', 'data', 'quiz_responses');
+      unsubResponses = onSnapshot(respCol, (snapshot) => {
+        const fresh = {};
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          if (data.roomCode === roomCode) {
+            fresh[docSnap.id] = data;
+          }
+        });
+        roomResponses = { ...fresh };
+        if (currentRole === 'teacher') renderTeacherDashboard();
+      }, (error) => {
+        console.error('Responses listener error:', error);
+      });
+
+      const fbDoc = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_feedback', roomCode);
+      unsubFeedback = onSnapshot(fbDoc, (docSnap) => {
+        if (docSnap.exists()) {
+          const fb = docSnap.data();
+          const isNew = !latestFeedback || fb.pushedAt !== latestFeedback.pushedAt;
+          latestFeedback = fb;
+          if (currentRole === 'student' && isNew) {
+            showStudentFeedbackNotification(fb);
+          }
+        }
+      }, (error) => {
+        console.error('Feedback listener error:', error);
+      });
+    }
+
+    async function saveStudentResponseToStore() {
+      const score = calculateScore(studentAnswers);
+      const payload = {
+        roomCode: currentRoom,
+        studentId: studentInfo.id,
+        studentName: studentInfo.name,
+        answers: { ...studentAnswers },
+        submitted: studentSubmitted,
+        score,
+        updatedAt: Date.now()
+      };
+      const docId = `${currentRoom}_${studentInfo.key}`;
+      roomResponses[docId] = payload;
+
+      if (isFirebaseReady && currentUser && db) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'quiz_responses', docId), payload);
+        } catch (err) {
+          console.error('Save response error:', err);
+        }
+      }
+    }
+
+    function calculateScore(answersMap) {
+      let score = 0;
+      QUESTIONS.forEach((q) => {
+        if (Number(answersMap[q.id]) === q.answer) score += q.points;
+      });
+      return score;
+    }
+
+    // =========================================================================
+    // [5] 입장 / 퇴장 흐름
+    // =========================================================================
+    window.generateRandomRoomCode = () => {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = 'GEO';
+      for (let i = 0; i < 3; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      document.getElementById('teacher-room-input').value = code;
+    };
+
+    window.enterTeacherMode = () => {
+      let code = document.getElementById('teacher-room-input').value.trim().toUpperCase();
+      if (!code) {
+        generateRandomRoomCode();
+        code = document.getElementById('teacher-room-input').value.trim().toUpperCase();
+      }
+      currentRole = 'teacher';
+      currentRoom = code;
+      document.getElementById('teacher-room-display').textContent = currentRoom;
+      document.getElementById('view-landing').classList.add('hidden');
+      document.getElementById('view-student').classList.add('hidden');
+      document.getElementById('view-teacher').classList.remove('hidden');
+
+      subscribeRoomData(currentRoom);
+      renderTeacherDashboard();
+      showToast(`방 [${currentRoom}] 대시보드가 열렸습니다.`, 'success');
+    };
+
+    window.enterStudentMode = () => {
+      const code = document.getElementById('student-room-input').value.trim().toUpperCase();
+      const sId = document.getElementById('student-id-input').value.trim();
+      const sName = document.getElementById('student-name-input').value.trim();
+
+      if (!code) return showToast('방 코드를 입력해 주세요.', 'warn');
+      if (!sId || !sName) return showToast('학번과 이름을 모두 입력해 주세요.', 'warn');
+
+      currentRole = 'student';
+      currentRoom = code;
+      studentInfo = { id: sId, name: sName, key: `${sId}_${sName}`.replace(/[^a-zA-Z0-9가-힣_]/g, '') };
+      studentAnswers = {};
+      studentCurrentIdx = 0;
+      studentSubmitted = false;
+
+      document.getElementById('student-header-info').textContent = `${sId} ${sName}`;
+      document.getElementById('student-room-badge').textContent = currentRoom;
+      document.getElementById('view-landing').classList.add('hidden');
+      document.getElementById('view-teacher').classList.add('hidden');
+      document.getElementById('view-student').classList.remove('hidden');
+      document.getElementById('student-quiz-container').classList.remove('hidden');
+      document.getElementById('student-result-container').classList.add('hidden');
+      document.getElementById('student-submit-top-btn').classList.remove('hidden');
+
+      subscribeRoomData(currentRoom);
+      saveStudentResponseToStore();
+      renderStudentQuiz();
+      showToast(`${sName} 학생, 퀴즈에 입장했습니다!`, 'success');
+    };
+
+    window.exitToLanding = () => {
+      if (unsubResponses) { unsubResponses(); unsubResponses = null; }
+      if (unsubFeedback) { unsubFeedback(); unsubFeedback = null; }
+      currentRole = null;
+      document.getElementById('view-teacher').classList.add('hidden');
+      document.getElementById('view-student').classList.add('hidden');
+      document.getElementById('view-landing').classList.remove('hidden');
+    };
+
+    // =========================================================================
+    // [6] QR코드 생성 및 공유
+    // =========================================================================
+    function getJoinUrl(customBase = '') {
+      let base = customBase.trim();
+      if (!base) {
+        base = window.location.href.split('?')[0].split('#')[0];
+      }
+      return `${base}?room=${encodeURIComponent(currentRoom)}`;
+    }
+
+    window.copyJoinLink = () => {
+      copyTextFallback(getJoinUrl());
+    };
+
+    function renderQrCode(url) {
+      const box = document.getElementById('qrcode-box');
+      box.innerHTML = '';
+      new QRCode(box, {
+        text: url,
+        width: 240,
+        height: 240,
+        colorDark: '#0f172a',
+        colorLight: '#ffffff',
+        correctLevel: QRCode.CorrectLevel.H
+      });
+      document.getElementById('qr-url-preview').textContent = url;
+    }
+
+    window.openQrModal = () => {
+      document.getElementById('qr-modal-room').textContent = currentRoom;
+      const customVal = document.getElementById('custom-base-url').value;
+      renderQrCode(getJoinUrl(customVal));
+      document.getElementById('modal-qr').classList.remove('hidden');
+    };
+
+    window.regenerateQrWithCustomUrl = () => {
+      const customVal = document.getElementById('custom-base-url').value.trim();
+      if (!customVal) return showToast('배포 URL을 입력해 주세요.', 'warn');
+      renderQrCode(getJoinUrl(customVal));
+      showToast('입력한 URL로 QR코드를 재생성했습니다.', 'success');
+    };
+
+    // =========================================================================
+    // [7] 교사 대시보드 렌더링 & 가상 학생 15명 시뮬레이션
+    // =========================================================================
+    window.simulateStudents = async () => {
+      const names = ['김민준','이서연','박도윤','최하은','정시우','강지우','조현우','윤서아','장유진','임도현','한수아','오태민','서예린','신지후','권하윤'];
+      // 난도별 정답 확률 (상: 35~50%, 중: 60~78%, 하: 82~95%)
+      const probByDiff = { '상': 0.40, '중': 0.70, '하': 0.88 };
+
+      for (let i = 0; i < names.length; i++) {
+        const sId = String(20101 + i);
+        const sName = names[i];
+        const answers = {};
+        QUESTIONS.forEach((q) => {
+          const p = probByDiff[q.diff] || 0.65;
+          if (Math.random() < p) {
+            answers[q.id] = q.answer;
+          } else {
+            const wrongs = [1, 2, 3, 4, 5].filter(c => c !== q.answer);
+            // 첫 번째 오답에 약간 가중치를 두어 매력적 오답 연출
+            answers[q.id] = Math.random() < 0.55 ? wrongs[0] : wrongs[Math.floor(Math.random() * wrongs.length)];
+          }
+        });
+        const payload = {
+          roomCode: currentRoom,
+          studentId: sId,
+          studentName: sName,
+          answers,
+          submitted: true,
+          score: calculateScore(answers),
+          updatedAt: Date.now()
+        };
+        const docId = `${currentRoom}_sim_${sId}`;
+        roomResponses[docId] = payload;
+        if (isFirebaseReady && currentUser && db) {
+          setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'quiz_responses', docId), payload).catch(() => {});
+        }
+      }
+      renderTeacherDashboard();
+      showToast('가상 학생 15명의 응답 데이터가 생성되었습니다!', 'success');
+    };
+
+    window.switchTeacherTab = (tab) => {
+      ['analysis', 'students', 'spec'].forEach((t) => {
+        document.getElementById(`teacher-tab-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tab) {
+          btn.className = 'px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white transition';
+        } else {
+          btn.className = 'px-4 py-2 rounded-xl text-sm font-bold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition';
+        }
+      });
+      document.getElementById('analysis-sort-controls').classList.toggle('hidden', tab !== 'analysis');
+    };
+
+    window.setAnalysisSort = (mode) => {
+      teacherSortMode = mode;
+      const idBtn = document.getElementById('sort-btn-id');
+      const errBtn = document.getElementById('sort-btn-error');
+      if (mode === 'id') {
+        idBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition';
+        errBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      } else {
+        errBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-rose-600 shadow-sm transition';
+        idBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition';
+      }
+      renderTeacherDashboard();
+    };
+
+    function computeQuestionStats() {
+      const students = Object.values(roomResponses);
+      return QUESTIONS.map((q) => {
+        let answeredCount = 0;
+        let wrongCount = 0;
+        const dist = [0, 0, 0, 0, 0, 0];
+        students.forEach((s) => {
+          const ch = Number(s.answers?.[q.id]);
+          if (ch >= 1 && ch <= 5) {
+            answeredCount++;
+            dist[ch]++;
+            if (ch !== q.answer) wrongCount++;
+          }
+        });
+        const errorRate = answeredCount > 0 ? Math.round((wrongCount / answeredCount) * 100) : 0;
+        return { q, answeredCount, wrongCount, errorRate, correctRate: answeredCount > 0 ? 100 - errorRate : 0, dist };
+      });
+    }
+
+    function renderTeacherDashboard() {
+      const students = Object.values(roomResponses);
+      const submittedStudents = students.filter(s => s.submitted);
+      const avgScore = submittedStudents.length > 0
+        ? (submittedStudents.reduce((acc, s) => acc + (s.score || 0), 0) / submittedStudents.length).toFixed(1)
+        : '0.0';
+
+      document.getElementById('kpi-total-students').textContent = students.length;
+      document.getElementById('kpi-submitted-students').textContent = submittedStudents.length;
+      document.getElementById('kpi-avg-score').textContent = avgScore;
+
+      const stats = computeQuestionStats();
+      const answeredStats = stats.filter(st => st.answeredCount > 0);
+      if (answeredStats.length > 0) {
+        const worst = [...answeredStats].sort((a, b) => b.errorRate - a.errorRate)[0];
+        document.getElementById('kpi-worst-q').textContent = `${worst.q.id}번 (오답률 ${worst.errorRate}%)`;
+      } else {
+        document.getElementById('kpi-worst-q').textContent = '데이터 대기 중';
+      }
+
+      // 1. 오답률 분석 카드 보드
+      const sorted = [...stats];
+      if (teacherSortMode === 'error') {
+        sorted.sort((a, b) => b.errorRate - a.errorRate || a.q.id - b.q.id);
+      }
+      const board = document.getElementById('teacher-tab-analysis');
+      board.innerHTML = sorted.map((st) => {
+        const highErr = st.answeredCount > 0 && st.errorRate >= 50;
+        return `
+          <div onclick="openTeacherFeedbackModal(${st.q.id})"
+            class="cursor-pointer bg-white rounded-2xl p-4 border ${highErr ? 'border-rose-300 ring-1 ring-rose-200' : 'border-slate-200'} hover:shadow-md transition flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-1 mb-1.5">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-extrabold">${st.q.id}번</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[11px] font-bold">${st.q.diff} · ${st.q.type}</span>
+                </div>
+                ${highErr ? '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">집중 피드백 필요</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-700 font-semibold line-clamp-2 leading-snug">${st.q.stem}</p>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] font-bold mb-1">
+                <span class="${highErr ? 'text-rose-600' : 'text-slate-600'}">오답률 ${st.errorRate}%</span>
+                <span class="text-emerald-600">정답률 ${st.correctRate}% (${st.answeredCount}명)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${highErr ? 'bg-rose-500' : 'bg-indigo-500'} rounded-full transition-all" style="width:${st.errorRate}%"></div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+
+      // 2. 학생별 현황 테이블
+      const tbody = document.getElementById('student-status-tbody');
+      if (students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-slate-400 text-sm">아직 입장한 학생이 없습니다. QR코드를 공유하거나 가상 학생 시뮬레이션을 눌러보세요.</td></tr>`;
+      } else {
+        const sortedStudents = [...students].sort((a, b) => (b.score || 0) - (a.score || 0));
+        tbody.innerHTML = sortedStudents.map((s) => {
+          const answeredCnt = Object.keys(s.answers || {}).length;
+          const pct = Math.round((answeredCnt / QUESTIONS.length) * 100);
+          const wrongIds = QUESTIONS.filter(q => s.answers?.[q.id] && Number(s.answers[q.id]) !== q.answer).map(q => q.id);
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-3 px-4 font-mono text-xs text-slate-600">${s.studentId}</td>
+              <td class="py-3 px-4 font-bold text-slate-900">${s.studentName}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${s.submitted ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">
+                  ${s.submitted ? '제출 완료' : '풀이 중'}
+                </span>
+              </td>
+              <td class="py-3 px-4">
+                <div class="flex items-center gap-2">
+                  <div class="w-20 h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-indigo-500" style="width:${pct}%"></div></div>
+                  <span class="text-xs text-slate-500">${answeredCnt}/20</span>
+                </div>
+              </td>
+              <td class="py-3 px-4 font-extrabold text-indigo-700">${s.score ?? 0}점</td>
+              <td class="py-3 px-4">
+                <div class="flex flex-wrap gap-1">
+                  ${wrongIds.length === 0 ? '<span class="text-xs text-emerald-600 font-semibold">만점!</span>' : wrongIds.map(id => `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[11px] font-bold">${id}번</span>`).join('')}
+                </div>
+              </td>
+            </tr>`;
+        }).join('');
+      }
+    }
+
+    function renderSpecTable() {
+      const tbody = document.getElementById('spec-table-tbody');
+      tbody.innerHTML = QUESTIONS.map((q) => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-bold">${q.id}</td>
+          <td class="py-2.5 px-3 text-left text-slate-700">${q.area}</td>
+          <td class="py-2.5 px-3 font-mono text-xs text-slate-600">${q.std}</td>
+          <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full text-xs font-bold ${q.diff==='상'?'bg-rose-100 text-rose-700':q.diff==='중'?'bg-amber-100 text-amber-700':'bg-emerald-100 text-emerald-700'}">${q.diff}</span></td>
+          <td class="py-2.5 px-3">${q.points}</td>
+          <td class="py-2.5 px-3 font-extrabold text-indigo-700">${CIRCLED[q.answer]}</td>
+          <td class="py-2.5 px-3 text-left text-slate-600">${q.type}</td>
+        </tr>
+      `).join('');
+    }
+
+    window.downloadCsv = () => {
+      const students = Object.values(roomResponses);
+      if (students.length === 0) return showToast('다운로드할 학생 데이터가 없습니다.', 'warn');
+      let csv = '\uFEFF학번,이름,제출여부,점수,틀린문항\n';
+      students.forEach((s) => {
+        const wrongIds = QUESTIONS.filter(q => s.answers?.[q.id] && Number(s.answers[q.id]) !== q.answer).map(q => q.id).join(' ');
+        csv += `${s.studentId},${s.studentName},${s.submitted ? '완료' : '진행중'},${s.score ?? 0},"${wrongIds}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `여행지리_${currentRoom}_결과.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV 파일이 다운로드되었습니다.', 'success');
+    };
+
+    // =========================================================================
+    // [8] 교사 즉시 피드백 모달 & 푸시
+    // =========================================================================
+    window.openTeacherFeedbackModal = (qId) => {
+      activeTeacherModalQid = qId;
+      const stats = computeQuestionStats().find(st => st.q.id === qId);
+      const q = stats.q;
+
+      document.getElementById('tf-q-badge').textContent = `${q.id}번`;
+      document.getElementById('tf-q-meta').textContent = `${q.area} · ${q.std} (${q.diff} / ${q.type})`;
+      document.getElementById('tf-q-content').innerHTML = `
+        <div class="font-bold text-slate-900 text-sm sm:text-base mb-2">${q.id}. ${q.stem}</div>
+        ${buildVisualHtml(q)}
+        ${q.stimulusHtml}
+      `;
+
+      // 선지별 분포
+      const barsHtml = q.choices.map((text, idx) => {
+        const num = idx + 1;
+        const cnt = stats.dist[num];
+        const pct = stats.answeredCount > 0 ? Math.round((cnt / stats.answeredCount) * 100) : 0;
+        const isCorrect = num === q.answer;
+        return `
+          <div class="p-2.5 rounded-xl border ${isCorrect ? 'border-emerald-300 bg-emerald-50/50' : 'border-slate-200 bg-white'}">
+            <div class="flex justify-between text-xs mb-1 gap-2">
+              <span class="font-semibold text-slate-800">${CIRCLED[num]} ${text} ${isCorrect ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">정답</span>' : ''}</span>
+              <span class="font-bold shrink-0 ${isCorrect ? 'text-emerald-700' : 'text-slate-600'}">${pct}% (${cnt}명)</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${isCorrect ? 'bg-emerald-500' : 'bg-rose-400'} rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+      document.getElementById('tf-choice-bars').innerHTML = barsHtml;
+
+      // 해설 박스 초기화(숨김)
+      const expBox = document.getElementById('tf-exp-box');
+      expBox.classList.add('hidden');
+      document.getElementById('tf-exp-arrow').textContent = '▼';
+      expBox.innerHTML = `
+        <div class="font-extrabold text-emerald-700">정답: ${CIRCLED[q.answer]}</div>
+        <p>${q.explanation}</p>`;
+
+      document.getElementById('tf-teacher-comment').value = '';
+      document.getElementById('modal-teacher-feedback').classList.remove('hidden');
+    };
+
+    window.toggleTeacherExplanation = () => {
+      const box = document.getElementById('tf-exp-box');
+      const hidden = box.classList.toggle('hidden');
+      document.getElementById('tf-exp-arrow').textContent = hidden ? '▼' : '▲';
+    };
+
+    window.pushFeedbackToStudents = async () => {
+      if (!activeTeacherModalQid) return;
+      const comment = document.getElementById('tf-teacher-comment').value.trim();
+      const fbData = {
+        roomCode: currentRoom,
+        questionId: activeTeacherModalQid,
+        comment,
+        pushedAt: Date.now()
+      };
+      latestFeedback = fbData;
+
+      if (isFirebaseReady && currentUser && db) {
+        try {
+          await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'quiz_feedback', currentRoom), fbData);
+          showToast(`${activeTeacherModalQid}번 문항 피드백을 모든 학생 화면으로 전송했습니다!`, 'success');
+        } catch (err) {
+          console.error('Push feedback error:', err);
+          showToast('피드백 전송 중 오류가 발생했습니다.', 'error');
+        }
+      } else {
+        showToast(`[로컬 모드] ${activeTeacherModalQid}번 피드백이 저장되었습니다. (Firebase 연동 시 학생 기기에 즉시 팝업)`, 'info');
+      }
+    };
+
+    // =========================================================================
+    // [9] 학생 풀이 화면 & 실시간 피드백 수신 & 결과 분석
+    // =========================================================================
+    function renderStudentQuiz() {
+      const q = QUESTIONS[studentCurrentIdx];
+      const answeredCount = Object.keys(studentAnswers).length;
+      document.getElementById('student-progress-text').textContent = `${answeredCount} / ${QUESTIONS.length}`;
+
+      // 네비게이터
+      const nav = document.getElementById('student-q-nav');
+      nav.innerHTML = QUESTIONS.map((item, idx) => {
+        const isCurrent = idx === studentCurrentIdx;
+        const isDone = !!studentAnswers[item.id];
+        let cls = 'bg-slate-100 text-slate-600 hover:bg-slate-200';
+        if (isCurrent) cls = 'bg-indigo-600 text-white ring-2 ring-indigo-300';
+        else if (isDone) cls = 'bg-emerald-100 text-emerald-800 font-extrabold';
+        return `<button onclick="jumpStudentQuestion(${idx})" class="h-8 rounded-lg text-xs font-bold transition ${cls}">${item.id}</button>`;
+      }).join('');
+
+      // 현재 문항 카드
+      const selected = Number(studentAnswers[q.id]);
+      document.getElementById('student-q-card').innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-xs font-bold">${q.area}</span>
+          <span class="text-xs font-semibold text-slate-500">${q.std} · ${q.points}점</span>
+        </div>
+        <h2 class="text-base sm:text-lg font-extrabold text-slate-900 leading-snug mb-3">
+          <span class="text-indigo-600 mr-1">${q.id}.</span>${q.stem}
+        </h2>
+        ${buildVisualHtml(q)}
+        ${q.stimulusHtml ? `<div class="mb-4">${q.stimulusHtml}</div>` : ''}
+        <div class="space-y-2.5 mt-auto pt-2">
+          ${q.choices.map((text, idx) => {
+            const num = idx + 1;
+            const active = selected === num;
+            return `
+              <button onclick="selectStudentAnswer(${q.id}, ${num})"
+                class="choice-btn w-full text-left p-3.5 rounded-xl border-2 text-sm flex items-start gap-2.5 ${active ? 'border-indigo-600 bg-indigo-50 text-indigo-950 font-bold' : 'border-slate-200 bg-white hover:border-slate-300 text-slate-700'}">
+                <span class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-extrabold shrink-0 ${active ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'}">${num}</span>
+                <span class="leading-snug">${text}</span>
+              </button>`;
+          }).join('')}
+        </div>
+      `;
+
+      document.getElementById('btn-prev-q').disabled = studentCurrentIdx === 0;
+      document.getElementById('btn-prev-q').classList.toggle('opacity-40', studentCurrentIdx === 0);
+      const nextBtn = document.getElementById('btn-next-q');
+      if (studentCurrentIdx === QUESTIONS.length - 1) {
+        nextBtn.textContent = '최종 제출하기 ✓';
+        nextBtn.onclick = openSubmitConfirmModal;
+      } else {
+        nextBtn.textContent = '다음 문항 →';
+        nextBtn.onclick = () => moveStudentQuestion(1);
+      }
+    }
+
+    window.jumpStudentQuestion = (idx) => {
+      studentCurrentIdx = idx;
+      renderStudentQuiz();
+    };
+
+    window.moveStudentQuestion = (delta) => {
+      const next = studentCurrentIdx + delta;
+      if (next >= 0 && next < QUESTIONS.length) {
+        studentCurrentIdx = next;
+        renderStudentQuiz();
+      }
+    };
+
+    window.selectStudentAnswer = (qId, choiceNum) => {
+      studentAnswers[qId] = choiceNum;
+      renderStudentQuiz();
+      saveStudentResponseToStore();
+    };
+
+    window.openSubmitConfirmModal = () => {
+      const unanswered = QUESTIONS.length - Object.keys(studentAnswers).length;
+      document.getElementById('submit-confirm-desc').textContent = unanswered > 0
+        ? `아직 풀지 않은 문항이 ${unanswered}개 있습니다. 그대로 제출하시겠습니까?`
+        : '20문항을 모두 풀었습니다. 답안을 최종 제출하고 채점 결과를 확인하시겠습니까?';
+      document.getElementById('modal-submit-confirm').classList.remove('hidden');
+    };
+
+    window.confirmStudentSubmit = async () => {
+      closeModal('modal-submit-confirm');
+      studentSubmitted = true;
+      await saveStudentResponseToStore();
+
+      document.getElementById('student-quiz-container').classList.add('hidden');
+      document.getElementById('student-submit-top-btn').classList.add('hidden');
+      document.getElementById('student-result-container').classList.remove('hidden');
+
+      const score = calculateScore(studentAnswers);
+      const correctCnt = score / 5;
+      document.getElementById('res-score').textContent = score;
+      document.getElementById('res-summary-text').textContent = `정답 ${correctCnt}개 / 오답 ${QUESTIONS.length - correctCnt}개`;
+
+      // 4개 영역별 성취도 막대
+      const areas = [
+        "Ⅰ. 행복하고 안전한 여행",
+        "Ⅱ. 문화와 자연을 찾아가는 여행",
+        "Ⅲ. 성찰과 공존을 위한 여행",
+        "Ⅳ. 미래 사회와 여행"
+      ];
+      document.getElementById('res-area-bars').innerHTML = areas.map((area) => {
+        const qs = QUESTIONS.filter(q => q.area === area);
+        const ok = qs.filter(q => Number(studentAnswers[q.id]) === q.answer).length;
+        const pct = Math.round((ok / qs.length) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span class="text-slate-700">${area}</span>
+              <span class="text-indigo-600">${ok} / ${qs.length} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full bg-indigo-500 rounded-full" style="width:${pct}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      renderStudentReview('wrong');
+      showToast('제출이 완료되었습니다! 결과를 확인하세요.', 'success');
+    };
+
+    window.renderStudentReview = (filterMode) => {
+      const btnW = document.getElementById('rev-btn-wrong');
+      const btnA = document.getElementById('rev-btn-all');
+      if (filterMode === 'wrong') {
+        btnW.className = 'px-2.5 py-1 rounded text-xs font-bold bg-white text-rose-600 shadow-sm';
+        btnA.className = 'px-2.5 py-1 rounded text-xs font-bold text-slate-600';
+      } else {
+        btnA.className = 'px-2.5 py-1 rounded text-xs font-bold bg-white text-indigo-600 shadow-sm';
+        btnW.className = 'px-2.5 py-1 rounded text-xs font-bold text-slate-600';
+      }
+
+      const list = QUESTIONS.filter(q => filterMode === 'all' || Number(studentAnswers[q.id]) !== q.answer);
+      const container = document.getElementById('res-review-list');
+      if (list.length === 0) {
+        container.innerHTML = `<div class="py-8 text-center text-emerald-600 font-bold text-sm">틀린 문항이 없습니다! 완벽합니다!</div>`;
+        return;
+      }
+      container.innerHTML = list.map((q) => {
+        const myAns = Number(studentAnswers[q.id]);
+        const isOk = myAns === q.answer;
+        return `
+          <div class="p-4 rounded-xl border ${isOk ? 'border-emerald-200 bg-emerald-50/30' : 'border-rose-200 bg-rose-50/30'} text-xs sm:text-sm space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-slate-900">${q.id}번 · ${q.std}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isOk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
+                ${isOk ? '정답' : `오답 (내 답: ${myAns ? CIRCLED[myAns] : '미응답'} / 정답: ${CIRCLED[q.answer]})`}
+              </span>
+            </div>
+            <p class="font-semibold text-slate-800">${q.stem}</p>
+            <div class="p-3 rounded-lg bg-white border border-slate-200 text-slate-700 leading-relaxed">
+              <span class="font-bold text-indigo-700">[해설]</span> ${q.explanation}
+            </div>
+          </div>`;
+      }).join('');
+    };
+
+    function showStudentFeedbackNotification(fb) {
+      const q = QUESTIONS.find(item => item.id === fb.questionId);
+      if (!q) return;
+      document.getElementById('student-feedback-banner-text').textContent =
+        `선생님이 ${q.id}번 문항의 실시간 해설 피드백을 보냈습니다!`;
+      document.getElementById('student-feedback-banner').classList.remove('hidden');
+      openStudentFeedbackModal();
+    }
+
+    window.openStudentFeedbackModal = () => {
+      if (!latestFeedback) return;
+      const q = QUESTIONS.find(item => item.id === latestFeedback.questionId);
+      if (!q) return;
+      document.getElementById('sf-title').textContent = `${q.id}번 문항 집중 해설 (${q.std})`;
+      const commentBox = document.getElementById('sf-comment-box');
+      if (latestFeedback.comment) {
+        commentBox.textContent = `선생님 코멘트: "${latestFeedback.comment}"`;
+        commentBox.classList.remove('hidden');
+      } else {
+        commentBox.classList.add('hidden');
+      }
+      document.getElementById('sf-body').innerHTML = `
+        <div class="font-bold text-slate-900">${q.id}. ${q.stem}</div>
+        ${buildVisualHtml(q)}
+        <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+          <div class="font-extrabold text-emerald-800 mb-1">정답: ${CIRCLED[q.answer]} ${q.choices[q.answer - 1]}</div>
+          <p class="text-slate-700">${q.explanation}</p>
+        </div>`;
+      document.getElementById('modal-student-feedback').classList.remove('hidden');
+    };
+  </script>
+</body>
+</html>
